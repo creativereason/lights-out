@@ -2,7 +2,7 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
-## 2026-12-18 · claude/opus (orchestrator) · T-101 done, Wave 2 dispatched
+## 2026-12-18 · claude/opus (orchestrator) · T-101 done, Wave 2 done
 
 **Done**
 - T-101 scaffold merged to `main`: Vite 6, Vitest 3 with jsdom, `index.html` with a 16:9 canvas, placeholder `src/main.js`, empty stubs for every Phase 1 module, smoke test on `valle.json`. `npm test` and `npm run build` pass.
@@ -13,9 +13,16 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-104 sprites (Sonnet) reviewed and merged, plus a one-line fix by Opus: failed rasters are no longer retried every frame. 9 tests. Not yet checked by eye: trackside rows and the flipped `rear-turn-right` in `/dev/sprites-preview.html`. Production asset URLs from `src/engine/manifest.js` are untested until `main.js` imports it (T-108).
 - Car SVGs put the ground line at y=59 of a 64-unit viewBox. `drawSprite` bottom-centre therefore sits about 5 units low; offset it when placing the car (T-107/T-108).
 
-**In progress**
-- Wave 2 running in parallel, each in its own git worktree and branch: T-102 input (Haiku, `task/T-102-input`), T-103 road renderer (Opus, `task/T-103-road`), T-104 sprites (Sonnet, `task/T-104-sprites`).
-- Subagents do not edit `docs/TASKS.md` or `docs/HANDOFF.md`; the orchestrator moves the board on review and merge.
+- T-103 road renderer (Opus) reviewed and merged. 11 tests. Preview at `/dev/road-preview.html` with `?z=`, `?x=`, `?h=` URL params and a section jump list. Checked with headless Chrome screenshots: straight at z=0, T4 crest hides the road beyond from about 1,545 m, T7 hairpin bends hard left. Real-Chrome fps not measured yet.
+- Added `road.js` tunables: curveScale 0.11, kerbWidthRatio 0.12, edgeLineRatio 0.025, edgeLineInsetRatio 0.03, nearPlane 0.3, hazeAbove 40, hazeBelow 24, hazeAlpha 0.6, elevationScale 2 (draw-only; segment y stays in true meters).
+
+**Next**
+- Ready now: T-107 car physics (Sonnet, needs a brief), T-106 config (local or Haiku), T-105 backdrop split (local).
+- Before T-109: `renderRoad` paints the sky, so the backdrop needs a slot. Small `road.js` change by Opus.
+- T-110: try a higher `cameraHeight`; distant road bunches up at 2.2 m.
+
+**Process**
+- Wave 2 ran as three parallel subagents in git worktrees under `.claude/worktrees/` (gitignored). Subagents did not edit the board or handoff; the orchestrator did on merge.
 
 **Know this**
 - `npm install` warns that the esbuild postinstall script was skipped. Build and tests still work.
