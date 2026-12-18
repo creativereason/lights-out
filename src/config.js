@@ -61,6 +61,12 @@ export const CONFIG = {
     maxCacheEntries: 400,
   },
 
+  // Backdrop art size (T-109). Draw scales this 1504 x 140 strip to the viewport width.
+  backdrop: {
+    artWidth: 1504,
+    artHeight: 140,
+  },
+
   // Gray-box lap timer and speed readout for M1 (T-108).
   hud: {
     pad: 16,
