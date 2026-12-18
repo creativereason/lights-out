@@ -2,6 +2,17 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · merged to main
+
+**Merged**
+- `task/T-108-loop` into `main`. That brings T-106, T-107, the sky slot, and T-108.
+- `task/T-105-backdrop` into `main`. `valle-far.svg`, `valle-mid.svg`, `valle-near.svg`.
+
+**Next**
+- T-109 is ready. Brief: `docs/tasks/T-109.md`.
+- T-110 waits on T-109. Brian can already drive `main` for a first feel pass. Sign-off waits for the backdrop.
+- Phase 2 briefs exist. Do not start T-201 or T-202 until T-110 is signed off.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · T-106, T-107, T-108 reviewed
 
 **Reviewed**
