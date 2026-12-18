@@ -8,7 +8,10 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-101 scaffold merged to `main`: Vite 6, Vitest 3 with jsdom, `index.html` with a 16:9 canvas, placeholder `src/main.js`, empty stubs for every Phase 1 module, smoke test on `valle.json`. `npm test` and `npm run build` pass.
 
 **Merged**
-- T-102 input (Haiku) reviewed and merged. 14 tests. Follow-up for T-106: make `createInput`'s default `config` `CONFIG.input`.
+- T-102 input (Haiku) reviewed and merged. 14 tests. Follow-up for T-106: make `createInput`'s default `config` `CONFIG.input`, and `sprites.js` use `CONFIG.render.pixelRatio`.
+
+- T-104 sprites (Sonnet) reviewed and merged, plus a one-line fix by Opus: failed rasters are no longer retried every frame. 9 tests. Not yet checked by eye: trackside rows and the flipped `rear-turn-right` in `/dev/sprites-preview.html`. Production asset URLs from `src/engine/manifest.js` are untested until `main.js` imports it (T-108).
+- Car SVGs put the ground line at y=59 of a 64-unit viewBox. `drawSprite` bottom-centre therefore sits about 5 units low; offset it when placing the car (T-107/T-108).
 
 **In progress**
 - Wave 2 running in parallel, each in its own git worktree and branch: T-102 input (Haiku, `task/T-102-input`), T-103 road renderer (Opus, `task/T-103-road`), T-104 sprites (Sonnet, `task/T-104-sprites`).

@@ -79,6 +79,7 @@ export class LRUCache {
 const svgSources = new Map(); // name -> svg text
 const cache = new LRUCache(DEFAULTS.maxCacheEntries);
 const pending = new Set(); // keys being rasterized
+const failed = new Set(); // keys that failed once; not retried every frame
 
 export async function loadSprites(manifest) {
   await Promise.all(
@@ -117,7 +118,7 @@ export function getSprite(name, { color, height }) {
   const key = cacheKey(name, color, bucket);
   const hit = cache.get(key);
   if (hit) return hit;
-  if (pending.has(key)) return null;
+  if (pending.has(key) || failed.has(key)) return null;
   const src = svgSources.get(name);
   if (!src) return null;
   const px = bucket * DEFAULTS.pixelRatio;
@@ -125,7 +126,10 @@ export function getSprite(name, { color, height }) {
   pending.add(key);
   rasterize(setSvgSize(applyColor(src, color), w, px), w, px)
     .then((canvas) => cache.set(key, canvas))
-    .catch((err) => console.warn(`[sprites] ${key}:`, err.message))
+    .catch((err) => {
+      failed.add(key);
+      console.warn(`[sprites] ${key}:`, err.message);
+    })
     .finally(() => pending.delete(key));
   return null;
 }
