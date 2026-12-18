@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Valle backdrop, mid layer. Hills and village. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1504 140" width="1504" height="140">
+<path d="M0 130C200 96 360 120 520 108S860 92 1040 112S1340 100 1504 116V140H0Z" fill="#8FAF96"/>
+<rect x="742" y="96" width="14" height="10" fill="#E9DCC6"/><path d="M740 96L749 90L758 96Z" fill="#C2714F"/>
+<rect x="760" y="93" width="12" height="13" fill="#EFE5D2"/><path d="M758 93L766 87L774 93Z" fill="#C2714F"/>
+<rect x="776" y="70" width="8" height="36" fill="#E9DCC6"/><path d="M775 70L780 62L785 70Z" fill="#C2714F"/><rect x="778" y="74" width="4" height="5" fill="#7D8796"/>
+<rect x="788" y="95" width="16" height="11" fill="#E9DCC6"/><path d="M786 95L796 89L806 95Z" fill="#C2714F"/>
+<rect x="808" y="98" width="12" height="8" fill="#EFE5D2"/><path d="M806 98L814 93L822 98Z" fill="#C2714F"/>
+</svg>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Valle backdrop, far layer. Sky, haze and mountains. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1504 140" width="1504" height="140">
+<rect width="1504" height="140" fill="#D6E6F2"/>
+<rect y="100" width="1504" height="40" fill="#E6EFF6"/>
+<path d="M0 120L120 70L220 100L340 50L460 95L600 60L720 100L860 55L1000 92L1140 62L1260 98L1380 66L1504 96V140H0Z" fill="#B9CBD8"/>
+</svg>
