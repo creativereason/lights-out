@@ -44,7 +44,10 @@ export const CONFIG = {
     elevationScale: 2, nearPlane: 0.3, hazeAbove: 40, hazeBelow: 24, hazeAlpha: 0.6,
   },
   input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1 },
-  car: { maxSpeed: 95, accel: 14, brake: 38, offRoadDecel: 30, offRoadMaxSpeed: 25, steerRate: 2.2, centrifugal: 0.3 },
+  car: {
+    maxSpeed: 95, accel: 14, brake: 38, coastDecel: 6, offRoadDecel: 30, offRoadMaxSpeed: 25,
+    steerRate: 2.2, centrifugal: 0.3, steerSpriteThreshold: 0.3, groundLineOffsetRatio: 5 / 72,
+  },
   render: { width: 960, height: 540, pixelRatio: 2 },
 };
 ```
@@ -106,7 +109,7 @@ export function createPlayerCar(config = CONFIG.car) // returns Car
 // Car: { z, x, speed, steer, update(dt, inputState, segment) }
 ```
 
-Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). Off the road (`|x| > 1`) the car slows to `offRoadMaxSpeed`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond ±0.3.
+Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). Off the road (`|x| > 1`) the car slows to `offRoadMaxSpeed`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap.
 
 ## engine/loop.js (T-108)
 

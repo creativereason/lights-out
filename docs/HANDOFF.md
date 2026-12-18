@@ -2,6 +2,20 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok · T-107 car physics in review
+
+**Done**
+- T-107: `src/game/car.js` with throttle, brake, coast, steering scaled by speed, centrifugal push, off-road cap. `spriteForSteer` picks closed or turn (mirrored for left).
+- `CONFIG.car` gained `coastDecel` 6, `steerSpriteThreshold` 0.3, `groundLineOffsetRatio` 5/72.
+- 13 tests in `tests/game/car.test.js`. `npm test` 48 passed.
+
+**Next**
+- Review T-106 and T-107. Then split sky out of `renderRoad` for T-109, then T-108.
+
+**Know this**
+- Car `z` is not wrapped in `car.js`. The loop must wrap the lap.
+- Draw the player car with `y` shifted up by `height * CONFIG.car.groundLineOffsetRatio`.
+
 ## 2026-12-18 · cursor/grok · T-106 config in review
 
 **Done**

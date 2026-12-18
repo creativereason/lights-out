@@ -34,10 +34,15 @@ export const CONFIG = {
     maxSpeed: 95,
     accel: 14,
     brake: 38,
+    coastDecel: 6, // m/s^2 when throttle and brake are both released
     offRoadDecel: 30,
     offRoadMaxSpeed: 25,
-    steerRate: 2.2,
+    steerRate: 2.2, // half-widths per second at maxSpeed and full steer
     centrifugal: 0.3,
+    steerSpriteThreshold: 0.3, // |steer| above this uses the turn frame
+    // Rear car SVGs: viewBox height 72, ground at y=59. Bottom-centre draw sits this
+    // fraction of sprite height too low; T-108 shifts the sprite up by height * ratio.
+    groundLineOffsetRatio: 5 / 72,
   },
 
   // Canvas and sprite raster (T-104, T-108).
