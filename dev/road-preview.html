@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Road preview</title>
+    <style>
+      body { margin: 0; background: #0D1117; color: #E6EFF6; font: 13px/1.4 system-ui, sans-serif; }
+      main { width: 960px; margin: 12px auto; }
+      canvas { display: block; width: 960px; height: 540px; }
+      .row { display: flex; gap: 16px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+      input[type=range] { width: 360px; }
+      #info { font-variant-numeric: tabular-nums; }
+      kbd { background: #222a35; padding: 0 4px; border-radius: 3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="view" width="960" height="540"></canvas>
+      <div class="row" id="info">z 0 m · section - · fps -</div>
+      <div class="row">
+        <label>z <input id="z" type="range" min="0" max="4200" step="1" value="0" /></label>
+        <label>x <input id="x" type="range" min="-2" max="2" step="0.01" value="0" /></label>
+      </div>
+      <div class="row">
+        <label><input id="auto" type="checkbox" /> autoplay</label>
+        <label>speed <input id="speed" type="range" min="5" max="95" step="1" value="60" /> <span id="speedVal">60</span> m/s</label>
+        <label>jump to <select id="jump"></select></label>
+      </div>
+      <div class="row">
+        <span><kbd>↑</kbd><kbd>↓</kbd> move z · <kbd>←</kbd><kbd>→</kbd> move x · <kbd>Space</kbd> autoplay · URL <code>?z=3083&amp;x=0&amp;h=2.2</code></span>
+      </div>
+    </main>
+    <script type="module" src="./road-preview.js"></script>
+  </body>
+</html>
