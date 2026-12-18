@@ -2,6 +2,18 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · T-109 done, T-110 ready
+
+**Merged**
+- T-109 on `main`. Far, mid, and near layers draw between sky and road. `CONFIG.backdrop` is `artWidth` 1504 and `artHeight` 140.
+- Checked in the browser: mountains, the village tower, and trees sit on the horizon at the start. At 342 km/h the road still bends and the backdrop stays in place. 57 tests passed.
+- Reviewed by cursor/grok. `src/engine/backdrop.js` has not been re-checked by Claude Opus.
+
+**Next**
+- T-110 is ready. Brian drives Valle (`npm run dev`) and signs off. Brief: `docs/tasks/T-110.md`.
+- Open feel items: `cameraHeight` about 4 instead of 2.2, `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `steerRate` 0.7, `centrifugal` 0.3 (still stronger than full steer on a fast corner).
+- Do not start T-201 or T-202 until that sign-off.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · merged to main
 
 **Merged**
