@@ -10,7 +10,7 @@ export const CONFIG = {
     segmentLength: 5,
     drawDistance: 300,
     roadHalfWidth: 7,
-    cameraHeight: 2.2,
+    cameraHeight: 4,
     fieldOfView: 100,
     rumbleLength: 3,
     // Lateral meters per segment squared for each unit of curve. Valle curves run -6..6.
@@ -42,14 +42,15 @@ export const CONFIG = {
     // Half-widths per second at maxSpeed and full steer. 0.7 reaches the edge in about 1.4 s.
     // 2.2 crossed a half-width in under half a second.
     steerRate: 0.7,
-    centrifugal: 0.3,
+    // Push per half-width: holdable while curve * centrifugal * speedRatio <= steerRate.
+    centrifugal: 0.37,
     steerSpriteThreshold: 0.3, // |steer| above this uses the turn frame
     // Rear car SVGs: viewBox height 72, ground at y=59. Bottom-centre draw sits this
     // fraction of sprite height too low; T-108 shifts the sprite up by height * ratio.
     groundLineOffsetRatio: 5 / 72,
     // Camera sits this many meters behind the car so the car projects onto the canvas.
     // The segment under the camera is clipped at nearPlane (0.3 m) and falls off the bottom.
-    cameraLead: 4.2,
+    cameraLead: 7.5,
     spriteWidth: 2, // meters, rear-view width used to scale the sprite
     spriteAspect: 120 / 72, // rear viewBox width / height
   },
