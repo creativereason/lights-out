@@ -1,4 +1,4 @@
-// Player car physics (T-107).
+// Player car physics (T-107, T-111).
 // Contract: docs/ARCHITECTURE.md, game/car.js.
 
 import { CONFIG } from '../config.js';
@@ -14,6 +14,49 @@ export function spriteForSteer(steer, config = CONFIG.car) {
   return { name: 'car/rear-closed', flip: false };
 }
 
+/**
+ * True only when z moved forward across the lap line.
+ * A reset that moves z backward, including across the start, is not a lap.
+ */
+export function countsAsLap(prevZ, nextZ, lapLength) {
+  return nextZ > prevZ && prevZ < lapLength && nextZ >= lapLength;
+}
+
+/**
+ * Shared off-track rule for the player and later AI cars.
+ * Call after x has been integrated for this step.
+ * `exitZ` is the car's z at the start of the step, stored if this step left the road.
+ * Returns true when the car was placed back on the track.
+ */
+export function updateOffTrack(car, dt, exitZ, config = CONFIG.car) {
+  const cfg = { ...CONFIG.car, ...config };
+  const offRoad = Math.abs(car.x) > 1;
+
+  if (offRoad) {
+    if (car.leftZ == null) car.leftZ = exitZ;
+    car.offTime += dt;
+    // 240 steps of 1/60 can land a hair under 4. Treat that as the limit.
+    if (car.offTime + 1e-9 >= cfg.offLimit) {
+      car.z = car.leftZ - cfg.resetBack;
+      car.x = 0;
+      car.speed = 0;
+      car.hold = cfg.offRoadHold;
+      car.offTime = 0;
+      car.leftZ = null;
+      return true;
+    }
+    return false;
+  }
+
+  if (car.leftZ != null) {
+    car.speed = 0;
+    car.hold = cfg.offRoadHold;
+    car.offTime = 0;
+    car.leftZ = null;
+  }
+  return false;
+}
+
 export function createPlayerCar(config = CONFIG.car) {
   const cfg = { ...CONFIG.car, ...config };
 
@@ -22,25 +65,27 @@ export function createPlayerCar(config = CONFIG.car) {
     x: 0,
     speed: 0,
     steer: 0,
+    hold: 0,
+    offTime: 0,
+    leftZ: null,
 
     update(dt, inputState, segment) {
       const throttle = inputState.throttle ?? 0;
       const brake = inputState.brake ?? 0;
       car.steer = inputState.steer ?? 0;
 
-      if (throttle > 0) car.speed += cfg.accel * throttle * dt;
-      if (brake > 0) car.speed -= cfg.brake * brake * dt;
-      if (throttle === 0 && brake === 0) car.speed -= cfg.coastDecel * dt;
-
       const offRoad = Math.abs(car.x) > 1;
-      if (offRoad) {
-        if (car.speed > cfg.offRoadMaxSpeed) {
-          car.speed -= cfg.offRoadDecel * dt;
-          car.speed = Math.max(car.speed, cfg.offRoadMaxSpeed);
-        } else {
-          car.speed = Math.min(car.speed, cfg.offRoadMaxSpeed);
-        }
+      const holding = car.hold > 0 && !offRoad;
+
+      if (holding) {
+        car.speed = 0;
+      } else if (offRoad) {
+        if (brake > 0) car.speed -= cfg.brake * brake * dt;
+        car.speed -= cfg.offRoadDecel * dt;
       } else {
+        if (throttle > 0) car.speed += cfg.accel * throttle * dt;
+        if (brake > 0) car.speed -= cfg.brake * brake * dt;
+        if (throttle === 0 && brake === 0) car.speed -= cfg.coastDecel * dt;
         car.speed = Math.min(car.speed, cfg.maxSpeed);
       }
       car.speed = Math.max(0, car.speed);
@@ -51,7 +96,15 @@ export function createPlayerCar(config = CONFIG.car) {
       const curve = segment?.curve ?? 0;
       car.x -= curve * cfg.centrifugal * speedRatio * speedRatio * dt;
 
+      const exitZ = car.z;
       car.z += car.speed * dt;
+
+      updateOffTrack(car, dt, exitZ, cfg);
+
+      if (holding) {
+        car.hold = Math.max(0, car.hold - dt);
+        if (car.hold < 1e-9) car.hold = 0;
+      }
     },
   };
 

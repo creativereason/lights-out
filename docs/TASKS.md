@@ -25,17 +25,10 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-107 | `src/game/car.js`: throttle, brake, steering, off-road, centrifugal push | M | M | T-102, T-103 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-107.md`. Reviewed by cursor/grok with a short drive. `steerRate` lowered from 2.2 to 0.7. `centrifugal` 0.3 still pushes harder than full steer on a fast corner. Not re-checked by Claude Opus. |
 | T-108 | `src/engine/loop.js` and M1 integration in `main.js`: drive Valle with a lap timer | H | M | T-102 to T-107 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-108.md`. Reviewed by cursor/grok. Camera sits `cameraLead` 4.2 m behind the car and the sprite comes from `projectAhead`. Not re-checked by Claude Opus. |
 | T-109 | `src/engine/backdrop.js`: three-layer parallax | C | S | T-104, T-105 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-109.md`. Reviewed by cursor/grok. Mountains, village, and trees sit on the horizon. Engine file not re-checked by Claude Opus. |
-| T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109, T-111 | todo | | Brief: `docs/tasks/T-110.md`. Sign-off waits until T-111 is in. Try `cameraHeight` about 4 (`?h=4` in the road preview). Also `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `steerRate` 0.7, `centrifugal` 0.3. |
-| T-111 | Off-track: long stop, then reset behind the exit point | M | S | T-108 | ready | | Brief: `docs/tasks/T-111.md`. Player and AI share one rule. Grass is not a 90 km/h shortcut. |
+| T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109, T-111 | ready | | Brief: `docs/tasks/T-110.md`. Brian drives Valle and signs off. Try `cameraHeight` about 4 (`?h=4` in the road preview). Also `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `steerRate` 0.7, `centrifugal` 0.3. Off-track numbers `offRoadHold`, `offLimit`, `resetBack` can change. The rule stays. |
+| T-111 | Off-track: long stop, then reset behind the exit point | M | S | T-108 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-111.md`. Reviewed by cursor/grok. 61 tests. Drove onto the grass: speed bled to 0, then the car was placed back on the asphalt. `src/game/car.js` has not been re-checked by Claude Opus. |
 
-## Phase 2: Input polish (M2)
-
-| ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-110 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-110 is signed off. |
-| T-202 | Controls screen showing the key map | C | S | T-110 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-110 is signed off. |
-
-## Phase 3: Race (M3)
+## Phase 2: Race (M3)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,13 +38,20 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | todo | | |
 | T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | todo | | |
 
-## Phase 4: F1 layer (M4)
+## Phase 3: F1 layer (M4)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | todo | | |
 | T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | todo | | |
 | T-403 | HUD meters for aero state and battery | C | S | T-401, T-402 | todo | | |
+
+## Phase 4: Input polish (M2)
+
+| ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-403 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-403 is done. Keyboard stays the drive path until then. |
+| T-202 | Controls screen showing the key map | C | S | T-403 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-403 is done. The map includes aero and boost. |
 
 ## Phase 5: Weekend and style (M5)
 

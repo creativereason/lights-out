@@ -36,7 +36,9 @@ export const CONFIG = {
     brake: 38,
     coastDecel: 6, // m/s^2 when throttle and brake are both released
     offRoadDecel: 30,
-    offRoadMaxSpeed: 25,
+    offRoadHold: 3, // seconds throttle stays ignored after the car is back on the road
+    offLimit: 4, // seconds off the road before a reset behind the exit
+    resetBack: 80, // meters behind the exit z when the off-road limit is reached
     // Half-widths per second at maxSpeed and full steer. 0.7 reaches the edge in about 1.4 s.
     // 2.2 crossed a half-width in under half a second.
     steerRate: 0.7,

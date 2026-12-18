@@ -31,9 +31,9 @@ Each phase ends with something playable in the browser. Inside a phase, tasks ru
 | --- | --- | --- |
 | 0 Setup | Repo, docs, sprites, Valle data | Done by orchestrator |
 | 1 Drivable road (M1) | Drive Valle on the keyboard with a lap timer, gray-box feel | W1: T-101. W2: T-102, T-103, T-104, T-105, T-106. W3: T-107, T-109. W4: T-108. W5: T-111 off-track recovery, then T-110 |
-| 2 Input polish (M2) | Tuned steering, gamepad and wheel | T-201, T-202 |
-| 3 Race (M3) | AI field, collisions, lights-out start, five-lap race | W1: T-301, T-304. W2: T-302, T-303. W3: T-305 |
-| 4 F1 layer (M4) | Active aero, battery boost, meters | T-401, T-402 in parallel, then T-403 |
+| 2 Race (M3) | AI field, collisions, lights-out start, five-lap race | W1: T-301, T-304. W2: T-302, T-303. W3: T-305 |
+| 3 F1 layer (M4) | Active aero, battery boost, meters | T-401, T-402 in parallel, then T-403 |
+| 4 Input polish (M2) | Tuned steering, gamepad and wheel | T-201, T-202 |
 | 5 Weekend and style (M5) | Qualifying, broadcast HUD, results, finish sequence | T-501, T-502, T-503 in parallel, then T-504, T-505 |
 | 6 Depth (M6) | Tyres, pit stop, sound, ghost, two more circuits | All parallel |
 | 7 Ship (M7) | Title screen, performance, deploy | T-701, T-702, then T-703 |
