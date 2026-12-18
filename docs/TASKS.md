@@ -26,7 +26,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-108 | `src/engine/loop.js` and M1 integration in `main.js`: drive Valle with a lap timer | H | M | T-102 to T-107 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-108.md`. Reviewed by cursor/grok. Camera sits `cameraLead` 4.2 m behind the car and the sprite comes from `projectAhead`. Not re-checked by Claude Opus. |
 | T-109 | `src/engine/backdrop.js`: three-layer parallax | C | S | T-104, T-105 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-109.md`. Reviewed by cursor/grok. Mountains, village, and trees sit on the horizon. Engine file not re-checked by Claude Opus. |
 | T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109, T-111 | todo | | Brief: `docs/tasks/T-110.md`. Sign-off waits until T-111 is in. Try `cameraHeight` about 4 (`?h=4` in the road preview). Also `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `steerRate` 0.7, `centrifugal` 0.3. |
-| T-111 | Off-track: long stop, then reset behind the exit point | M | S | T-108 | ready | | Brief: `docs/tasks/T-111.md`. Player and AI share one rule. Grass is not a 90 km/h shortcut. |
+| T-111 | Off-track: long stop, then reset behind the exit point | M | S | T-108 | in-progress | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-111.md`. Player and AI share one rule. Grass is not a 90 km/h shortcut. |
 
 ## Phase 2: Input polish (M2)
 
