@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Valle backdrop, near layer. Cypress and umbrella pine. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1504 140" width="1504" height="140">
+<defs><g id="spCypress">
+<rect x="-1.5" y="-6" width="3" height="6" fill="#6B4F3A"/>
+<path d="M0 -60C8 -44 8 -16 0 -6C-8 -16 -8 -44 0 -60Z" fill="#3F6B52"/>
+<path d="M0 -60C8 -44 8 -16 0 -6Z" fill="#4F7D60"/>
+</g><g id="spPine">
+<path d="M-2 0L-1 -30H1L2 0Z" fill="#6B4F3A"/><path d="M0 -26L-10 -34M0 -24L9 -33" stroke="#6B4F3A" stroke-width="1.5"/>
+<ellipse cx="0" cy="-36" rx="26" ry="9" fill="#4F7D60"/>
+<ellipse cx="-2" cy="-40" rx="19" ry="6" fill="#5E8C6B"/>
+</g></defs>
+<use href="#spCypress" transform="translate(60 140) scale(0.45)"/><use href="#spCypress" transform="translate(78 140) scale(0.4)"/><use href="#spCypress" transform="translate(260 140) scale(0.5)"/><use href="#spCypress" transform="translate(280 140) scale(0.42)"/><use href="#spCypress" transform="translate(560 140) scale(0.45)"/><use href="#spCypress" transform="translate(940 140) scale(0.5)"/><use href="#spCypress" transform="translate(958 140) scale(0.4)"/><use href="#spCypress" transform="translate(1210 140) scale(0.45)"/><use href="#spCypress" transform="translate(1430 140) scale(0.5)"/><use href="#spCypress" transform="translate(1448 140) scale(0.42)"/>
+<use href="#spPine" transform="translate(400 140) scale(0.6)"/><use href="#spPine" transform="translate(1100 140) scale(0.6)"/>
+</svg>
