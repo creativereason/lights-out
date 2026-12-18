@@ -2,6 +2,66 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · T-106, T-107, T-108 reviewed
+
+**Reviewed**
+- T-106, T-107, and T-108 are done. Reviewed by cursor/grok acting as orchestrator, not by Claude Opus. Brian can ask Opus to re-check `src/engine/` and `src/game/car.js`.
+- `npm test` 55 passed. `npm run build` is clean.
+- The fixed `playerCarGroundY` of 500 is gone. The camera sits `cameraLead` 4.2 m behind the car. `projectAhead` places the sprite. The segment under the camera is clipped at `nearPlane` 0.3 m and projects below the canvas, which is why a pixel ground line was wrong.
+- `steerRate` is 0.7. Full lock at max speed reaches the edge in about 1.4 s. A short steer at 220 km/h stayed on the main straight.
+- `bucketStep` 8 and `maxCacheEntries` 400 now live on `CONFIG.render`.
+- Production preview at `npm run preview`: all 16 sprite SVGs from `manifest.js` returned HTTP 200, and the car drew.
+- Frame time in Cursor's Chromium (Chrome 150), 960 x 540, 300 segments, while driving: about 60 fps, slowest frame about 56. Not a separate Chrome window.
+
+**Next**
+- Merge `task/T-105-backdrop` (three layer SVGs, checked against the combined file). Then T-109.
+- T-110 is the M1 sign-off with Brian. Brief: `docs/tasks/T-110.md`. `centrifugal` 0.3 still beats full steer on a curve of 4 at full speed.
+- Phase 2 briefs are written (`T-201`, `T-202`). Do not dispatch them until T-110 is signed off.
+
+**Know this**
+- `main` will get T-108 (which contains T-106, the sky slot, and the loop) and then T-105.
+
+## 2026-12-18 · cursor/grok · T-108 M1 loop in review
+
+**Done**
+- T-108: `startLoop` fixed-step accumulator. `main.js` drives Valle on the keyboard with a lap timer, pause, speed in km/h, and the Solstice car.
+- `npm test` 52 passed. `npm run build` is clean.
+- Checked in the browser: start line at 0 km/h, throttle to 218 km/h with the timer running, steer swaps to the turn sprite and the car leaves the road, off-road holds 90 km/h, Esc pauses and freezes the timer. Road preview still draws the T4 crest and the T7 hairpin at 60 fps after the sky split.
+
+**Next**
+- Review T-106, T-107, the sky slot, and T-108. Then T-110 feel with Brian, and T-105 so T-109 can draw the backdrop.
+- T-110 should try `cameraHeight` around 4 and a lower `steerRate`. Full lock at 95 m/s crosses a road half-width in about 0.45 s.
+
+**Know this**
+- Branches, not merged to `main`: `task/T-107-car`, `task/T-109-sky-slot`, `task/T-108-loop` (current). `task/T-106-config` was merged to `main`.
+- The player car sits at `CONFIG.render.playerCarGroundY` (500). `drawSprite` is shifted up by `height * groundLineOffsetRatio` (5/72).
+- Lap time starts on the first throttle. `car.z` wraps in `main.js`, not in `car.js`.
+- T-105 backdrop split is still ready and untouched.
+
+## 2026-12-18 · cursor/grok · road sky slot for T-109
+
+**Done**
+- Split sky and haze out of `renderRoad`. New exports: `renderSky`, `renderHaze`, `horizonY`.
+- Default `renderRoad` still paints sky, ground, road and haze. `{ skipSky: true }` skips the atmosphere so a backdrop can sit between sky and road.
+- Draw order for T-109: `renderSky`, backdrop, `renderRoad` with `skipSky`, `renderHaze`. Recorded in `docs/ARCHITECTURE.md` and on T-109.
+
+**Next**
+- T-105 layer SVGs, then T-109. T-108 can proceed without the backdrop.
+
+## 2026-12-18 · cursor/grok · T-107 car physics in review
+
+**Done**
+- T-107: `src/game/car.js` with throttle, brake, coast, steering scaled by speed, centrifugal push, off-road cap. `spriteForSteer` picks closed or turn (mirrored for left).
+- `CONFIG.car` gained `coastDecel` 6, `steerSpriteThreshold` 0.3, `groundLineOffsetRatio` 5/72.
+- 13 tests in `tests/game/car.test.js`. `npm test` 48 passed.
+
+**Next**
+- Review T-106 and T-107. Then split sky out of `renderRoad` for T-109, then T-108.
+
+**Know this**
+- Car `z` is not wrapped in `car.js`. The loop must wrap the lap.
+- Draw the player car with `y` shifted up by `height * CONFIG.car.groundLineOffsetRatio`.
+
 ## 2026-12-18 · cursor/grok · T-106 config in review
 
 **Done**

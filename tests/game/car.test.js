@@ -1,0 +1,156 @@
+import { describe, it, expect } from 'vitest';
+import { CONFIG } from '../../src/config.js';
+import { createPlayerCar, spriteForSteer } from '../../src/game/car.js';
+
+const STEP = CONFIG.loop.step;
+const straight = { curve: 0 };
+const left = { curve: -6 };
+const right = { curve: 4 };
+
+function drive(car, input, segment, steps = 1) {
+  for (let i = 0; i < steps; i++) car.update(STEP, input, segment);
+}
+
+const idle = { steer: 0, throttle: 0, brake: 0 };
+const throttle = { steer: 0, throttle: 1, brake: 0 };
+const brake = { steer: 0, throttle: 0, brake: 1 };
+
+describe('createPlayerCar', () => {
+  it('starts at the origin, stopped and straight', () => {
+    const car = createPlayerCar();
+    expect(car.z).toBe(0);
+    expect(car.x).toBe(0);
+    expect(car.speed).toBe(0);
+    expect(car.steer).toBe(0);
+  });
+
+  it('throttle raises speed by accel * dt and never exceeds maxSpeed', () => {
+    const car = createPlayerCar();
+    car.update(STEP, throttle, straight);
+    expect(car.speed).toBeCloseTo(CONFIG.car.accel * STEP, 8);
+
+    drive(car, throttle, straight, 600);
+    expect(car.speed).toBe(CONFIG.car.maxSpeed);
+  });
+
+  it('brake lowers speed and never goes below 0', () => {
+    const car = createPlayerCar();
+    car.speed = 40;
+    car.update(STEP, brake, straight);
+    expect(car.speed).toBeCloseTo(40 - CONFIG.car.brake * STEP, 8);
+
+    drive(car, brake, straight, 120);
+    expect(car.speed).toBe(0);
+  });
+
+  it('coasts down when throttle and brake are both released', () => {
+    const car = createPlayerCar();
+    car.speed = 20;
+    car.update(STEP, idle, straight);
+    expect(car.speed).toBeCloseTo(20 - CONFIG.car.coastDecel * STEP, 8);
+  });
+
+  it('does not change x when steering at speed 0', () => {
+    const car = createPlayerCar();
+    car.update(STEP, { steer: 1, throttle: 0, brake: 0 }, straight);
+    expect(car.x).toBe(0);
+  });
+
+  it('moves x with steer, scaled by speed', () => {
+    const slow = createPlayerCar();
+    slow.speed = CONFIG.car.maxSpeed / 2;
+    slow.update(STEP, { steer: 1, throttle: 1, brake: 0 }, straight);
+
+    const fast = createPlayerCar();
+    fast.speed = CONFIG.car.maxSpeed;
+    fast.update(STEP, { steer: 1, throttle: 1, brake: 0 }, straight);
+
+    expect(slow.x).toBeGreaterThan(0);
+    expect(fast.x).toBeGreaterThan(slow.x);
+    expect(fast.x).toBeCloseTo(CONFIG.car.steerRate * STEP, 5);
+  });
+
+  it('full steer for half a second at max speed stays on the road from the centre', () => {
+    const car = createPlayerCar();
+    car.speed = CONFIG.car.maxSpeed;
+    const steps = Math.round(0.5 / STEP);
+    for (let i = 0; i < steps; i++) {
+      car.speed = CONFIG.car.maxSpeed;
+      car.update(STEP, { steer: 1, throttle: 1, brake: 0 }, straight);
+    }
+    expect(car.x).toBeGreaterThan(0.2);
+    expect(car.x).toBeLessThan(1);
+  });
+
+  it('left curve pushes x positive and right curve pushes x negative', () => {
+    const leftCar = createPlayerCar();
+    leftCar.speed = CONFIG.car.maxSpeed;
+    leftCar.update(STEP, throttle, left);
+    expect(leftCar.x).toBeGreaterThan(0);
+
+    const rightCar = createPlayerCar();
+    rightCar.speed = CONFIG.car.maxSpeed;
+    rightCar.update(STEP, throttle, right);
+    expect(rightCar.x).toBeLessThan(0);
+  });
+
+  it('curve push scales with speed squared', () => {
+    const half = createPlayerCar();
+    half.speed = CONFIG.car.maxSpeed / 2;
+    half.update(STEP, throttle, left);
+    const halfDx = half.x;
+
+    const full = createPlayerCar();
+    full.speed = CONFIG.car.maxSpeed;
+    full.update(STEP, throttle, left);
+    // Half speed should be about a quarter of the push. Allow a little slack
+    // because throttle changes speed during the step.
+    expect(full.x).toBeGreaterThan(halfDx * 3);
+  });
+
+  it('off the road, slows toward offRoadMaxSpeed and will not throttle past it', () => {
+    const car = createPlayerCar();
+    car.x = 1.2;
+    car.speed = 80;
+    car.update(STEP, idle, straight);
+    expect(car.speed).toBeLessThan(80);
+    expect(car.speed).toBeGreaterThan(CONFIG.car.offRoadMaxSpeed);
+
+    drive(car, throttle, straight, 300);
+    expect(car.speed).toBe(CONFIG.car.offRoadMaxSpeed);
+    expect(Math.abs(car.x)).toBeGreaterThan(1);
+  });
+
+  it('advances z by speed * dt', () => {
+    const car = createPlayerCar();
+    car.speed = 50;
+    car.update(STEP, throttle, straight);
+    expect(car.z).toBeCloseTo(car.speed * STEP, 8);
+  });
+
+  it('copies steer from the input state', () => {
+    const car = createPlayerCar();
+    car.speed = 10;
+    car.update(STEP, { steer: -0.4, throttle: 0, brake: 0 }, straight);
+    expect(car.steer).toBe(-0.4);
+  });
+});
+
+describe('spriteForSteer', () => {
+  it('uses the closed rear frame inside the threshold', () => {
+    expect(spriteForSteer(0)).toEqual({ name: 'car/rear-closed', flip: false });
+    expect(spriteForSteer(CONFIG.car.steerSpriteThreshold)).toEqual({
+      name: 'car/rear-closed',
+      flip: false,
+    });
+    expect(spriteForSteer(-CONFIG.car.steerSpriteThreshold)).toEqual({
+      name: 'car/rear-closed',
+      flip: false,
+    });
+  });
+
+  it('uses the turn frame beyond the threshold, mirrored for left', () => {
+    expect(spriteForSteer(0.31)).toEqual({ name: 'car/rear-turn-right', flip: false });
+    expect(spriteForSteer(-0.31)).toEqual({ name: 'car/rear-turn-right', flip: true });
+  });
+});

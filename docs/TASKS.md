@@ -20,19 +20,19 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-102 | `src/input/input.js`: keyboard with steering ramp, tests | S | S | T-101 | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-102.md`. Reviewed by Opus. `config` defaults to `{}` over local DEFAULTS; switch the default to `CONFIG.input` when T-106 lands. Aero toggles on keydown |
 | T-103 | `src/engine/road.js`: segments, projection, curves, hills, kerbs | H | L | T-101 | done | claude/opus, 2026-12-18 | Brief: `docs/tasks/T-103.md`. Reviewed by Opus orchestrator. Checked with headless Chrome screenshots (straight, T4 crest, T7 hairpin); 57 to 60 fps headless, not yet measured in real Chrome. `renderRoad` takes an optional 6th `config` arg. Projected includes crest-hidden segments (`screenY > clipY`) |
 | T-104 | `src/engine/sprites.js`: SVG load, livery tint, 2x raster cache | M | M | T-101 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-104.md`. Reviewed by Opus; added a failed-key set so a broken sprite is not re-rasterized every frame. Trackside rows and flipped turn frame not yet checked by eye. Car ground line is y=59 of a 64-unit viewBox, so bottom-centre anchors 5 units low (T-107/T-108 to offset). Switch `DEFAULTS.pixelRatio` to `CONFIG.render.pixelRatio` in T-106 |
-| T-105 | Split `valle-combined.svg` into far, mid and near layer SVGs | L | XS | | ready | | Brief: `docs/tasks/T-105.md` |
-| T-106 | `src/config.js` with the values in `docs/ARCHITECTURE.md` | L | XS | T-101 | review | cursor/grok, 2026-12-18 | `src/config.js` created. Renderer tunables live on `CONFIG.road`. `input.js`, `sprites.js` and `road.js` default to `CONFIG`. `road.js` still exports `DEFAULTS` as `CONFIG.road`. `sprites.js` still keeps local `bucketStep` 8 and `maxCacheEntries` 400. `npm test` 35 passed. Needs review. |
-| T-107 | `src/game/car.js`: throttle, brake, steering, off-road, centrifugal push | M | M | T-102, T-103 | ready | | Needs a brief. Car SVG ground line is 5 viewBox units above the bottom edge |
-| T-108 | `src/engine/loop.js` and M1 integration in `main.js`: drive Valle with a lap timer | H | M | T-102 to T-107 | todo | | |
-| T-109 | `src/engine/backdrop.js`: three-layer parallax | C | S | T-104, T-105 | todo | | `renderRoad` paints sky and haze itself, so the backdrop has no slot between sky and road. Needs a small `road.js` change (split out sky or add a skip option) by Opus first |
-| T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109 | todo | | Sign-off gate for M1. Try `cameraHeight` around 4 (`?h=4` in road preview reads better than 2.2) and review `elevationScale` 2 and `curveScale` 0.11 |
+| T-105 | Split `valle-combined.svg` into far, mid and near layer SVGs | L | XS | | review | cursor/grok-low, 2026-12-18 | Brief: `docs/tasks/T-105.md`. Three SVGs on `task/T-105-backdrop`. No c2pa metadata. Orchestrator checked the paths against `valle-combined.svg`. |
+| T-106 | `src/config.js` with the values in `docs/ARCHITECTURE.md` | L | XS | T-101 | done | cursor/grok, 2026-12-18 | Reviewed by cursor/grok as orchestrator. `bucketStep` and `maxCacheEntries` moved to `CONFIG.render`. Engine file not re-checked by Claude Opus. |
+| T-107 | `src/game/car.js`: throttle, brake, steering, off-road, centrifugal push | M | M | T-102, T-103 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-107.md`. Reviewed by cursor/grok with a short drive. `steerRate` lowered from 2.2 to 0.7. `centrifugal` 0.3 still pushes harder than full steer on a fast corner. Not re-checked by Claude Opus. |
+| T-108 | `src/engine/loop.js` and M1 integration in `main.js`: drive Valle with a lap timer | H | M | T-102 to T-107 | done | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-108.md`. Reviewed by cursor/grok. Camera sits `cameraLead` 4.2 m behind the car and the sprite comes from `projectAhead`. Not re-checked by Claude Opus. |
+| T-109 | `src/engine/backdrop.js`: three-layer parallax | C | S | T-104, T-105 | todo | | Brief: `docs/tasks/T-109.md`. Draw order: `renderSky`, backdrop, `renderRoad` with `{ skipSky: true }`, `renderHaze`, car, HUD. Becomes ready when T-105 is merged. |
+| T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109 | todo | | Brief: `docs/tasks/T-110.md`. Sign-off with Brian. `steerRate` is now 0.7. Still try `cameraHeight` about 4, and review `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `centrifugal` 0.3. |
 
 ## Phase 2: Input polish (M2)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-110 | todo | | |
-| T-202 | Controls screen showing the key map | C | S | T-110 | todo | | |
+| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-110 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-110 is signed off. |
+| T-202 | Controls screen showing the key map | C | S | T-110 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-110 is signed off. |
 
 ## Phase 3: Race (M3)
 
