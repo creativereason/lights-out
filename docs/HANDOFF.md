@@ -2,6 +2,18 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
+
+**Merged**
+- T-111 on `task/T-111-off-track`. Leaving the road ignores throttle and slows to 0 with `offRoadDecel`. Back on the road, throttle stays ignored for `offRoadHold` (3 s). Still off after `offLimit` (4 s), the car is placed `resetBack` (80 m) before the exit, at `x` 0 and `speed` 0, then held. `updateOffTrack` is the one function the AI will call. A backward `z` does not count a lap.
+- 61 tests passed. In the browser the car left the road at 108 km/h, stopped at 0 km/h on the grass, then sat back on the asphalt.
+- Reviewed by cursor/grok. `src/game/car.js` has not been re-checked by Claude Opus.
+- Input polish moved to phase 4, after the race and the F1 layer. T-201 and T-202 depend on T-403.
+
+**Next**
+- T-110 is ready. Brian drives Valle (`npm run dev`) and signs off. Brief: `docs/tasks/T-110.md`.
+- Do not start T-201, T-202, or the race tasks until that sign-off.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · input polish after race and F1
 
 **Changed**
