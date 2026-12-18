@@ -110,6 +110,46 @@ function fillStrip(ctx, color, side, a, b, x1, y1, w1, x2, y2, w2) {
   ctx.fill();
 }
 
+function themeRoad(theme) {
+  return theme.road ?? theme;
+}
+
+/** Horizon row in canvas pixels. Matches the projection in renderRoad. */
+export function horizonY(viewport) {
+  return viewport.height / 2;
+}
+
+/**
+ * Sky above the horizon and a base grass fill below it.
+ * Call this first when a backdrop needs a slot between sky and road.
+ */
+export function renderSky(ctx, viewport, theme) {
+  const colors = themeRoad(theme);
+  const { width, height } = viewport;
+  const hy = horizonY(viewport);
+  ctx.fillStyle = colors.sky;
+  ctx.fillRect(0, 0, width, hy);
+  ctx.fillStyle = colors.grass.dark;
+  ctx.fillRect(0, hy, width, height - hy);
+}
+
+/** Faint haze band across the horizon, fading into sky above and ground below. */
+export function renderHaze(ctx, viewport, theme, config) {
+  const cfg = settings(config);
+  const colors = themeRoad(theme);
+  const { width } = viewport;
+  const hy = horizonY(viewport);
+  const top = hy - cfg.hazeAbove;
+  const bottom = hy + cfg.hazeBelow;
+  const grad = ctx.createLinearGradient(0, top, 0, bottom);
+  const mid = cfg.hazeAbove / (cfg.hazeAbove + cfg.hazeBelow);
+  grad.addColorStop(0, withAlpha(colors.haze, 0));
+  grad.addColorStop(mid, withAlpha(colors.haze, cfg.hazeAlpha));
+  grad.addColorStop(1, withAlpha(colors.haze, 0));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, top, width, bottom - top);
+}
+
 /**
  * Project and draw the road. Returns Projected[] far to near.
  * Projected values (screenX, screenY, screenW, scale) describe the segment's near edge
@@ -118,10 +158,14 @@ function fillStrip(ctx, color, side, a, b, x1, y1, w1, x2, y2, w2) {
  * including ones hidden behind a crest: for those screenY >= clipY, and sprites.js
  * should clip each sprite at clipY (the clip line from nearer road) so tall props
  * still peek over a hill.
+ *
+ * By default this paints sky, ground, road and haze. Pass `{ skipSky: true }` to
+ * skip sky, ground and haze so the caller can draw a backdrop between sky and road:
+ * renderSky, backdrop, renderRoad(..., { skipSky: true }), renderHaze.
  */
 export function renderRoad(ctx, segments, camera, viewport, theme, config) {
   const cfg = settings(config);
-  const colors = theme.road ?? theme;
+  const colors = themeRoad(theme);
   const { width, height } = viewport;
   const halfW = width / 2;
   const halfH = height / 2;
@@ -139,13 +183,8 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
   const ey = cfg.elevationScale;
   const camY = groundY * ey + (camera.height ?? cfg.cameraHeight);
   const camX = (camera.x ?? 0) * roadW;
-  const horizonY = halfH;
 
-  // Sky and base ground. The ground fill covers anything past the draw distance.
-  ctx.fillStyle = colors.sky;
-  ctx.fillRect(0, 0, width, horizonY);
-  ctx.fillStyle = colors.grass.dark;
-  ctx.fillRect(0, horizonY, width, height - horizonY);
+  if (!cfg.skipSky) renderSky(ctx, viewport, theme);
 
   const near = [];
   let maxY = height; // clip line: nothing nearer has drawn above this row yet
@@ -219,16 +258,7 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
     maxY = sy2;
   }
 
-  // Faint haze band across the horizon, fading into sky above and ground below.
-  const top = horizonY - cfg.hazeAbove;
-  const bottom = horizonY + cfg.hazeBelow;
-  const grad = ctx.createLinearGradient(0, top, 0, bottom);
-  const mid = cfg.hazeAbove / (cfg.hazeAbove + cfg.hazeBelow);
-  grad.addColorStop(0, withAlpha(colors.haze, 0));
-  grad.addColorStop(mid, withAlpha(colors.haze, cfg.hazeAlpha));
-  grad.addColorStop(1, withAlpha(colors.haze, 0));
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, top, width, bottom - top);
+  if (!cfg.skipSky) renderHaze(ctx, viewport, theme, cfg);
 
   return near.reverse();
 }

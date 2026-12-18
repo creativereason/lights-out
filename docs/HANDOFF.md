@@ -2,6 +2,16 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok · road sky slot for T-109
+
+**Done**
+- Split sky and haze out of `renderRoad`. New exports: `renderSky`, `renderHaze`, `horizonY`.
+- Default `renderRoad` still paints sky, ground, road and haze. `{ skipSky: true }` skips the atmosphere so a backdrop can sit between sky and road.
+- Draw order for T-109: `renderSky`, backdrop, `renderRoad` with `skipSky`, `renderHaze`. Recorded in `docs/ARCHITECTURE.md` and on T-109.
+
+**Next**
+- T-105 layer SVGs, then T-109. T-108 can proceed without the backdrop.
+
 ## 2026-12-18 · cursor/grok · T-107 car physics in review
 
 **Done**

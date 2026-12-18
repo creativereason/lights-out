@@ -80,9 +80,16 @@ export function renderRoad(ctx, segments, camera, viewport, theme) // returns Pr
 // viewport: { width, height }
 // Projected: { segment, screenX, screenY, screenW, scale, clipY } for every drawn segment, far to near,
 //            so sprites.js can draw props and cars in the right order
+// Optional 6th arg `config` merges over CONFIG.road. `{ skipSky: true }` skips sky, ground and haze.
+
+export function renderSky(ctx, viewport, theme) // sky above the horizon, base grass below
+export function renderHaze(ctx, viewport, theme, config = CONFIG.road) // horizon haze band
+export function horizonY(viewport) // viewport.height / 2
 ```
 
 Curves accumulate a horizontal offset per segment (the "dx" method on Lou's page). Hills come from per-segment elevation. Drawing goes near to far with a clip line so hills hide what is behind them. Kerbs alternate theme colors every `rumbleLength` segments.
+
+By default `renderRoad` paints sky, ground, road and haze, same as T-103. For the backdrop (T-109): `renderSky`, then `backdrop.draw`, then `renderRoad` with `{ skipSky: true }`, then `renderHaze`.
 
 ## engine/sprites.js (T-104)
 
