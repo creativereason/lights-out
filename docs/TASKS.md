@@ -16,7 +16,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-101 | Vite scaffold, npm scripts, Vitest, `index.html`, empty module stubs | S | XS | | ready | | Brief: `docs/tasks/T-101.md` |
+| T-101 | Vite scaffold, npm scripts, Vitest, `index.html`, empty module stubs | S | XS | | in-progress | claude/opus, 2026-12-18 | Brief: `docs/tasks/T-101.md` |
 | T-102 | `src/input/input.js`: keyboard with steering ramp, tests | S | S | T-101 | ready | | Brief: `docs/tasks/T-102.md` |
 | T-103 | `src/engine/road.js`: segments, projection, curves, hills, kerbs | H | L | T-101 | ready | | Brief: `docs/tasks/T-103.md`. Critical path |
 | T-104 | `src/engine/sprites.js`: SVG load, livery tint, 2x raster cache | M | M | T-101 | ready | | Brief: `docs/tasks/T-104.md` |
