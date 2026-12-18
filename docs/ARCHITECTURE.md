@@ -48,7 +48,8 @@ export const CONFIG = {
     maxSpeed: 95, accel: 14, brake: 38, coastDecel: 6, offRoadDecel: 30, offRoadMaxSpeed: 25,
     steerRate: 2.2, centrifugal: 0.3, steerSpriteThreshold: 0.3, groundLineOffsetRatio: 5 / 72,
   },
-  render: { width: 960, height: 540, pixelRatio: 2 },
+  render: { width: 960, height: 540, pixelRatio: 2, playerCarHeight: 92, playerCarGroundY: 500 },
+  hud: { pad: 16, fontSize: 16, lineHeight: 22, fontFamily: 'system-ui, sans-serif', color: '#E6EFF6', shadow: '#0D1117' },
 };
 ```
 

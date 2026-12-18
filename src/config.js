@@ -46,5 +46,21 @@ export const CONFIG = {
   },
 
   // Canvas and sprite raster (T-104, T-108).
-  render: { width: 960, height: 540, pixelRatio: 2 },
+  render: {
+    width: 960,
+    height: 540,
+    pixelRatio: 2,
+    playerCarHeight: 92, // drawn height of the player car, px
+    playerCarGroundY: 500, // canvas y of the car ground line
+  },
+
+  // Gray-box lap timer and speed readout for M1 (T-108).
+  hud: {
+    pad: 16,
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: 'system-ui, sans-serif',
+    color: '#E6EFF6',
+    shadow: '#0D1117',
+  },
 };

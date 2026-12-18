@@ -1,11 +1,136 @@
-// Boot. Placeholder until T-108 wires the game loop.
+// Boot: load Valle, sprites and input, then drive with a lap timer (T-108, M1).
+
+import { CONFIG } from './config.js';
+import valle from './data/tracks/valle.json';
+import teams from './data/teams.json';
+import { createInput } from './input/input.js';
+import { startLoop } from './engine/loop.js';
+import { buildSegments, findSegment, renderRoad } from './engine/road.js';
+import { loadSprites, drawSprite } from './engine/sprites.js';
+import { SPRITES } from './engine/manifest.js';
+import { createPlayerCar, spriteForSteer } from './game/car.js';
+import { BROADCAST } from './theme/broadcast.js';
+
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+canvas.width = CONFIG.render.width;
+canvas.height = CONFIG.render.height;
 
-ctx.fillStyle = '#0D1117';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
-ctx.fillStyle = '#E6EFF6';
-ctx.font = '24px system-ui, sans-serif';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText('Lights Out · M1 in progress', canvas.width / 2, canvas.height / 2);
+const viewport = { width: CONFIG.render.width, height: CONFIG.render.height };
+const segments = buildSegments(valle);
+const lapLength = valle.length_m;
+const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.teams[0];
+
+const input = createInput(window);
+const car = createPlayerCar();
+const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
+
+let paused = false;
+let timing = false;
+let lap = 1;
+let lapTime = 0;
+let lastLap = null;
+let bestLap = null;
+let spritesReady = false;
+
+function wrapLap(z) {
+  const m = z % lapLength;
+  return m < 0 ? m + lapLength : m;
+}
+
+function formatTime(seconds) {
+  if (seconds == null) return '--:--.---';
+  const m = Math.floor(seconds / 60);
+  const s = seconds - m * 60;
+  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
+}
+
+function update(dt) {
+  input.update(dt);
+  if (input.pressed('pause')) paused = !paused;
+  if (paused) return;
+
+  if (!timing && input.state.throttle > 0) timing = true;
+
+  const segment = findSegment(segments, car.z);
+  const prevZ = car.z;
+  car.update(dt, input.state, segment);
+
+  if (timing) lapTime += dt;
+
+  if (car.z >= lapLength) {
+    car.z = wrapLap(car.z);
+    if (timing && prevZ < lapLength) {
+      lastLap = lapTime;
+      if (bestLap == null || lastLap < bestLap) bestLap = lastLap;
+      lapTime = 0;
+      lap += 1;
+    }
+  }
+
+  camera.z = car.z;
+  camera.x = car.x;
+}
+
+function drawHud() {
+  const { pad, fontSize, lineHeight, fontFamily, color, shadow } = CONFIG.hud;
+  const kmh = Math.round(car.speed * 3.6);
+  const lines = [
+    `${kmh} km/h`,
+    `Lap ${lap}  ${formatTime(timing ? lapTime : 0)}`,
+    `Last ${formatTime(lastLap)}   Best ${formatTime(bestLap)}`,
+    paused ? 'Paused  Esc or P to resume' : 'Arrows or WASD drive  Esc or P pauses',
+  ];
+
+  ctx.font = `${fontSize}px ${fontFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  lines.forEach((line, i) => {
+    const y = pad + i * lineHeight;
+    ctx.fillStyle = shadow;
+    ctx.fillText(line, pad + 1, y + 1);
+    ctx.fillStyle = color;
+    ctx.fillText(line, pad, y);
+  });
+}
+
+function drawCar() {
+  const frame = spriteForSteer(car.steer);
+  const height = CONFIG.render.playerCarHeight;
+  const y = CONFIG.render.playerCarGroundY + height * CONFIG.car.groundLineOffsetRatio;
+  drawSprite(ctx, frame.name, {
+    x: viewport.width / 2,
+    y,
+    height,
+    color: playerTeam.color,
+    flip: frame.flip,
+  });
+}
+
+function render() {
+  if (!spritesReady) {
+    ctx.fillStyle = CONFIG.hud.shadow;
+    ctx.fillRect(0, 0, viewport.width, viewport.height);
+    ctx.fillStyle = CONFIG.hud.color;
+    ctx.font = `${CONFIG.hud.fontSize}px ${CONFIG.hud.fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Loading', viewport.width / 2, viewport.height / 2);
+    return;
+  }
+
+  renderRoad(ctx, segments, camera, viewport, BROADCAST);
+  drawCar();
+  drawHud();
+}
+
+loadSprites(SPRITES)
+  .then(() => {
+    spritesReady = true;
+  })
+  .catch((err) => {
+    console.error(err);
+    spritesReady = true; // still drive; missing sprites draw nothing
+  });
+
+startLoop({ update, render });

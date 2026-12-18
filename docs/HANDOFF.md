@@ -2,6 +2,23 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok · T-108 M1 loop in review
+
+**Done**
+- T-108: `startLoop` fixed-step accumulator. `main.js` drives Valle on the keyboard with a lap timer, pause, speed in km/h, and the Solstice car.
+- `npm test` 52 passed. `npm run build` is clean.
+- Checked in the browser: start line at 0 km/h, throttle to 218 km/h with the timer running, steer swaps to the turn sprite and the car leaves the road, off-road holds 90 km/h, Esc pauses and freezes the timer. Road preview still draws the T4 crest and the T7 hairpin at 60 fps after the sky split.
+
+**Next**
+- Review T-106, T-107, the sky slot, and T-108. Then T-110 feel with Brian, and T-105 so T-109 can draw the backdrop.
+- T-110 should try `cameraHeight` around 4 and a lower `steerRate`. Full lock at 95 m/s crosses a road half-width in about 0.45 s.
+
+**Know this**
+- Branches, not merged to `main`: `task/T-107-car`, `task/T-109-sky-slot`, `task/T-108-loop` (current). `task/T-106-config` was merged to `main`.
+- The player car sits at `CONFIG.render.playerCarGroundY` (500). `drawSprite` is shifted up by `height * groundLineOffsetRatio` (5/72).
+- Lap time starts on the first throttle. `car.z` wraps in `main.js`, not in `car.js`.
+- T-105 backdrop split is still ready and untouched.
+
 ## 2026-12-18 · cursor/grok · road sky slot for T-109
 
 **Done**
