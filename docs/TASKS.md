@@ -17,7 +17,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-101 | Vite scaffold, npm scripts, Vitest, `index.html`, empty module stubs | S | XS | | done | claude/opus, 2026-12-18 | Brief: `docs/tasks/T-101.md`. Done by orchestrator directly (XS). Vite 6, Vitest 3, jsdom 25 |
-| T-102 | `src/input/input.js`: keyboard with steering ramp, tests | S | S | T-101 | in-progress | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-102.md` |
+| T-102 | `src/input/input.js`: keyboard with steering ramp, tests | S | S | T-101 | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-102.md`. Reviewed by Opus. `config` defaults to `{}` over local DEFAULTS; switch the default to `CONFIG.input` when T-106 lands. Aero toggles on keydown |
 | T-103 | `src/engine/road.js`: segments, projection, curves, hills, kerbs | H | L | T-101 | in-progress | claude/opus, 2026-12-18 | Brief: `docs/tasks/T-103.md`. Critical path |
 | T-104 | `src/engine/sprites.js`: SVG load, livery tint, 2x raster cache | M | M | T-101 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-104.md` |
 | T-105 | Split `valle-combined.svg` into far, mid and near layer SVGs | L | XS | | ready | | Brief: `docs/tasks/T-105.md` |

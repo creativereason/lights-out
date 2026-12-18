@@ -7,6 +7,9 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 **Done**
 - T-101 scaffold merged to `main`: Vite 6, Vitest 3 with jsdom, `index.html` with a 16:9 canvas, placeholder `src/main.js`, empty stubs for every Phase 1 module, smoke test on `valle.json`. `npm test` and `npm run build` pass.
 
+**Merged**
+- T-102 input (Haiku) reviewed and merged. 14 tests. Follow-up for T-106: make `createInput`'s default `config` `CONFIG.input`.
+
 **In progress**
 - Wave 2 running in parallel, each in its own git worktree and branch: T-102 input (Haiku, `task/T-102-input`), T-103 road renderer (Opus, `task/T-103-road`), T-104 sprites (Sonnet, `task/T-104-sprites`).
 - Subagents do not edit `docs/TASKS.md` or `docs/HANDOFF.md`; the orchestrator moves the board on review and merge.
