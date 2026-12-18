@@ -1,0 +1,11 @@
+{
+  "note": "Fictional teams only. color is the livery applied to every currentColor in the car sprites.",
+  "teams": [
+    { "id": "aurora", "name": "Aurora", "color": "#1FA39A", "drivers": ["Kovac", "Ruiz"] },
+    { "id": "solstice", "name": "Solstice", "color": "#E8B53A", "drivers": ["You", "Hale"] },
+    { "id": "vector", "name": "Vector", "color": "#2F6FE4", "drivers": ["Aranda", "Brandt"] },
+    { "id": "halcyon", "name": "Halcyon", "color": "#E9803A", "drivers": ["Mendes", "Okafor"] },
+    { "id": "kite", "name": "Kite", "color": "#8C5BD6", "drivers": ["Ostrander", "Vidal"] },
+    { "id": "meridian", "name": "Meridian", "color": "#D64545", "drivers": ["Laine", "Sato"] }
+  ]
+}
