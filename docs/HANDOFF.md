@@ -2,6 +2,15 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · input polish after race and F1
+
+**Changed**
+- Phase order is now race, then F1 layer, then input polish. Task IDs stay T-201, T-202, T-301, T-401.
+- T-201 and T-202 depend on T-403. Do not dispatch them until the aero and battery meters are in. Keyboard driving covers M1, the race, and the F1 layer.
+
+**Next**
+- Finish T-111 on `task/T-111-off-track`. Then T-110 with Brian.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 off-track recovery
 
 **Added**

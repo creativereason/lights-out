@@ -28,14 +28,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-110 | M1 playtest and feel tuning with Brian | H | S | T-108, T-109, T-111 | todo | | Brief: `docs/tasks/T-110.md`. Sign-off waits until T-111 is in. Try `cameraHeight` about 4 (`?h=4` in the road preview). Also `elevationScale` 2, `curveScale` 0.11, `cameraLead` 4.2, `steerRate` 0.7, `centrifugal` 0.3. |
 | T-111 | Off-track: long stop, then reset behind the exit point | M | S | T-108 | in-progress | cursor/grok, 2026-12-18 | Brief: `docs/tasks/T-111.md`. Player and AI share one rule. Grass is not a 90 km/h shortcut. |
 
-## Phase 2: Input polish (M2)
-
-| ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-110 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-110 is signed off. |
-| T-202 | Controls screen showing the key map | C | S | T-110 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-110 is signed off. |
-
-## Phase 3: Race (M3)
+## Phase 2: Race (M3)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,13 +38,20 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | todo | | |
 | T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | todo | | |
 
-## Phase 4: F1 layer (M4)
+## Phase 3: F1 layer (M4)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | todo | | |
 | T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | todo | | |
 | T-403 | HUD meters for aero state and battery | C | S | T-401, T-402 | todo | | |
+
+## Phase 4: Input polish (M2)
+
+| ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-403 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-403 is done. Keyboard stays the drive path until then. |
+| T-202 | Controls screen showing the key map | C | S | T-403 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-403 is done. The map includes aero and boost. |
 
 ## Phase 5: Weekend and style (M5)
 
