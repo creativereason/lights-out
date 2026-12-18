@@ -2,6 +2,16 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · T-111 off-track recovery
+
+**Added**
+- T-111, ready. Brief: `docs/tasks/T-111.md`. Leaving the road forces a stop. Throttle does nothing off the road, and the stop holds for `offRoadHold` (3 s) after the car gets back on. Still off after `offLimit` (4 s), the car is placed `resetBack` (80 m) before the point it left, at `x` 0 and `speed` 0, then held.
+- The player and the AI share that rule. T-303 depends on T-111 and must not invent a second one.
+- T-110 now depends on T-111. Do not sign M1 off while grass is still a 25 m/s cruise.
+
+**Next**
+- Dispatch T-111 (Sonnet). Then T-110 with Brian.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · T-109 done, T-110 ready
 
 **Merged**
