@@ -1,9 +1,10 @@
 // SVG sprite loading, livery tint and raster cache (T-104).
 // Contract: docs/ARCHITECTURE.md, "engine/sprites.js".
 
-// Local defaults until T-106 adds src/config.js.
+import { CONFIG } from '../config.js';
+
 export const DEFAULTS = {
-  pixelRatio: 2,
+  pixelRatio: CONFIG.render.pixelRatio,
   bucketStep: 8,
   maxCacheEntries: 400,
 };
@@ -121,7 +122,7 @@ export function getSprite(name, { color, height }) {
   if (pending.has(key) || failed.has(key)) return null;
   const src = svgSources.get(name);
   if (!src) return null;
-  const px = bucket * DEFAULTS.pixelRatio;
+  const px = bucket * CONFIG.render.pixelRatio;
   const w = Math.max(1, Math.round(px * parseAspect(src)));
   pending.add(key);
   rasterize(setSvgSize(applyColor(src, color), w, px), w, px)

@@ -38,14 +38,18 @@ tests/                 Vitest unit tests, mirroring src/
 ```js
 export const CONFIG = {
   loop: { step: 1 / 60, maxFrameTime: 0.25 },
-  road: { segmentLength: 5, drawDistance: 300, roadHalfWidth: 7, cameraHeight: 2.2, fieldOfView: 100, rumbleLength: 3 },
+  road: {
+    segmentLength: 5, drawDistance: 300, roadHalfWidth: 7, cameraHeight: 2.2, fieldOfView: 100, rumbleLength: 3,
+    curveScale: 0.11, kerbWidthRatio: 0.12, edgeLineRatio: 0.025, edgeLineInsetRatio: 0.03,
+    elevationScale: 2, nearPlane: 0.3, hazeAbove: 40, hazeBelow: 24, hazeAlpha: 0.6,
+  },
   input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1 },
   car: { maxSpeed: 95, accel: 14, brake: 38, offRoadDecel: 30, offRoadMaxSpeed: 25, steerRate: 2.2, centrifugal: 0.3 },
   render: { width: 960, height: 540, pixelRatio: 2 },
 };
 ```
 
-Values are starting points. T-106 creates this file; tuning tasks change values, never names.
+Values are starting points. T-106 creates this file; tuning tasks change values, never names. The extra `road` keys after `rumbleLength` are T-103 renderer tunables.
 
 ## input/input.js (T-102)
 

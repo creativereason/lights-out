@@ -5,34 +5,10 @@
 // Hills come from per-segment world elevation, projected with a clip line so a crest
 // hides the road behind it. Segments are drawn near to far.
 
-// Until T-106 creates src/config.js, road defaults live here. The first six keys match
-// the `road` block in docs/ARCHITECTURE.md. The rest are renderer tunables that T-106
-// may move into CONFIG.road under the same names.
-export const DEFAULTS = {
-  segmentLength: 5, // meters per segment
-  drawDistance: 300, // segments drawn ahead of the camera
-  roadHalfWidth: 7, // meters from centre line to asphalt edge
-  cameraHeight: 2.2, // meters above the road surface, used when camera.height is missing
-  fieldOfView: 100, // horizontal field of view, degrees
-  rumbleLength: 3, // segments per light or dark band (kerbs, grass, asphalt)
+import { CONFIG } from '../config.js';
 
-  // Lateral meters per segment squared for each unit of curve. Valle curves run -6..6.
-  // A circle of radius R gives roughly 25 / R here (5 m segments), so the hairpin
-  // (R 44.6 m, curve -6) is about 0.093 per unit. 0.11 exaggerates slightly so a
-  // hairpin wraps hard off screen while a curve 1 kink still reads as a gentle bend.
-  curveScale: 0.11,
-  kerbWidthRatio: 0.12, // kerb width outside the asphalt, as a fraction of road half-width
-  edgeLineRatio: 0.025, // white edge line width, as a fraction of road half-width
-  edgeLineInsetRatio: 0.03, // gap between kerb and edge line, fraction of road half-width
-  // Vertical exaggeration of track elevation when drawing. Valle spans -8..18 m over
-  // 4.2 km, which reads almost flat from a 2.2 m camera; 2 makes the Turn 4 crest and
-  // the drop to the back straight visible. Segment y1 / y2 stay in true meters.
-  elevationScale: 2,
-  nearPlane: 0.3, // meters; geometry closer than this to the camera is clipped
-  hazeAbove: 40, // px of haze band above the horizon, fading to sky
-  hazeBelow: 24, // px of haze band below the horizon, fading over the ground
-  hazeAlpha: 0.6, // haze opacity at the horizon line
-};
+// Re-export so existing tests and callers can keep reading DEFAULTS.
+export const DEFAULTS = CONFIG.road;
 
 function settings(config) {
   return config ? { ...DEFAULTS, ...config } : DEFAULTS;
@@ -65,7 +41,7 @@ function elevationIn(section, z) {
  * segment length; it still takes its curve and aero zone from the start section.
  * Elevation y1 / y2 is interpolated by z at the segment's start and end, so hills are exact.
  */
-export function buildSegments(track, config) {
+export function buildSegments(track, config = CONFIG.road) {
   const cfg = settings(config);
   const sections = sortedSections(track);
   const lap = track.length_m;

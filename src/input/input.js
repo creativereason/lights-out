@@ -1,10 +1,7 @@
 // Keyboard input. Turns key events into a normalized control state.
 // Contract: docs/ARCHITECTURE.md, input/input.js (T-102).
 
-const DEFAULTS = {
-  steerRampSeconds: 0.15,
-  steerReturnSeconds: 0.1,
-};
+import { CONFIG } from '../config.js';
 
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
@@ -31,8 +28,8 @@ const PRESS_ACTIONS = {
   boost: BOOST_KEYS,
 };
 
-export function createInput(target = window, config = {}) {
-  const cfg = { ...DEFAULTS, ...config };
+export function createInput(target = window, config = CONFIG.input) {
+  const cfg = { ...CONFIG.input, ...config };
 
   const held = new Set();
   // Codes that went down since the last update (ignores key repeat).

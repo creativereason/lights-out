@@ -2,6 +2,19 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok · T-106 config in review
+
+**Done**
+- T-106: `src/config.js` holds every tuning number. Copied the architecture block and added T-103 renderer tunables to `CONFIG.road`.
+- `createInput` defaults to `CONFIG.input`. `sprites.js` rasterizes at `CONFIG.render.pixelRatio`. `road.js` reads `CONFIG.road` and still exports `DEFAULTS`.
+- `docs/ARCHITECTURE.md` config block now lists the extra `road` keys.
+
+**Next**
+- Review T-106. Then T-107 car physics.
+
+**Know this**
+- `sprites.js` still has local `bucketStep` 8 and `maxCacheEntries` 400. Move them if a later task wants every number in config.
+
 ## 2026-12-18 · claude/opus (orchestrator) · T-101 done, Wave 2 done
 
 **Done**
