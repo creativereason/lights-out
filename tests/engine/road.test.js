@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import valle from '../../src/data/tracks/valle.json';
-import { buildSegments, findSegment, DEFAULTS } from '../../src/engine/road.js';
+import { buildSegments, findSegment, projectAhead, DEFAULTS } from '../../src/engine/road.js';
 
 const segments = buildSegments(valle);
 const section = (id) => valle.sections.find((s) => s.id === id);
@@ -74,6 +74,27 @@ describe('buildSegments', () => {
     const coarse = buildSegments(valle, { segmentLength: 10, rumbleLength: 1 });
     expect(coarse).toHaveLength(420);
     expect(coarse[1].color).toBe('dark');
+  });
+});
+
+describe('projectAhead', () => {
+  const viewport = { width: 960, height: 540 };
+  const straight = {
+    length_m: 200,
+    sections: [{ id: 's', start_m: 0, length_m: 200, elev_start_m: 0, elev_end_m: 0, curve: 0 }],
+  };
+  const flat = buildSegments(straight);
+
+  it('keeps the camera lane on screen and centred on a straight', () => {
+    const spot = projectAhead(flat, { z: 0, x: 0.4, height: 2.2 }, viewport, 4.2);
+    expect(spot.screenX).toBeCloseTo(viewport.width / 2, 4);
+    expect(spot.screenY).toBeGreaterThan(viewport.height / 2);
+    expect(spot.screenY).toBeLessThan(viewport.height);
+  });
+
+  it('projects the near-plane clip below the canvas', () => {
+    const spot = projectAhead(flat, { z: 0, x: 0, height: 2.2 }, viewport, 0.3);
+    expect(spot.screenY).toBeGreaterThan(viewport.height);
   });
 });
 

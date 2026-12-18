@@ -2,6 +2,25 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · cursor/grok (orchestrator) · T-106, T-107, T-108 reviewed
+
+**Reviewed**
+- T-106, T-107, and T-108 are done. Reviewed by cursor/grok acting as orchestrator, not by Claude Opus. Brian can ask Opus to re-check `src/engine/` and `src/game/car.js`.
+- `npm test` 55 passed. `npm run build` is clean.
+- The fixed `playerCarGroundY` of 500 is gone. The camera sits `cameraLead` 4.2 m behind the car. `projectAhead` places the sprite. The segment under the camera is clipped at `nearPlane` 0.3 m and projects below the canvas, which is why a pixel ground line was wrong.
+- `steerRate` is 0.7. Full lock at max speed reaches the edge in about 1.4 s. A short steer at 220 km/h stayed on the main straight.
+- `bucketStep` 8 and `maxCacheEntries` 400 now live on `CONFIG.render`.
+- Production preview at `npm run preview`: all 16 sprite SVGs from `manifest.js` returned HTTP 200, and the car drew.
+- Frame time in Cursor's Chromium (Chrome 150), 960 x 540, 300 segments, while driving: about 60 fps, slowest frame about 56. Not a separate Chrome window.
+
+**Next**
+- Merge `task/T-105-backdrop` (three layer SVGs, checked against the combined file). Then T-109.
+- T-110 is the M1 sign-off with Brian. Brief: `docs/tasks/T-110.md`. `centrifugal` 0.3 still beats full steer on a curve of 4 at full speed.
+- Phase 2 briefs are written (`T-201`, `T-202`). Do not dispatch them until T-110 is signed off.
+
+**Know this**
+- `main` will get T-108 (which contains T-106, the sky slot, and the loop) and then T-105.
+
 ## 2026-12-18 · cursor/grok · T-108 M1 loop in review
 
 **Done**

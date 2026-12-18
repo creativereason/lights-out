@@ -37,12 +37,19 @@ export const CONFIG = {
     coastDecel: 6, // m/s^2 when throttle and brake are both released
     offRoadDecel: 30,
     offRoadMaxSpeed: 25,
-    steerRate: 2.2, // half-widths per second at maxSpeed and full steer
+    // Half-widths per second at maxSpeed and full steer. 0.7 reaches the edge in about 1.4 s.
+    // 2.2 crossed a half-width in under half a second.
+    steerRate: 0.7,
     centrifugal: 0.3,
     steerSpriteThreshold: 0.3, // |steer| above this uses the turn frame
     // Rear car SVGs: viewBox height 72, ground at y=59. Bottom-centre draw sits this
     // fraction of sprite height too low; T-108 shifts the sprite up by height * ratio.
     groundLineOffsetRatio: 5 / 72,
+    // Camera sits this many meters behind the car so the car projects onto the canvas.
+    // The segment under the camera is clipped at nearPlane (0.3 m) and falls off the bottom.
+    cameraLead: 4.2,
+    spriteWidth: 2, // meters, rear-view width used to scale the sprite
+    spriteAspect: 120 / 72, // rear viewBox width / height
   },
 
   // Canvas and sprite raster (T-104, T-108).
@@ -50,8 +57,8 @@ export const CONFIG = {
     width: 960,
     height: 540,
     pixelRatio: 2,
-    playerCarHeight: 92, // drawn height of the player car, px
-    playerCarGroundY: 500, // canvas y of the car ground line
+    bucketStep: 8,
+    maxCacheEntries: 400,
   },
 
   // Gray-box lap timer and speed readout for M1 (T-108).

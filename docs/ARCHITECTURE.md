@@ -46,9 +46,10 @@ export const CONFIG = {
   input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1 },
   car: {
     maxSpeed: 95, accel: 14, brake: 38, coastDecel: 6, offRoadDecel: 30, offRoadMaxSpeed: 25,
-    steerRate: 2.2, centrifugal: 0.3, steerSpriteThreshold: 0.3, groundLineOffsetRatio: 5 / 72,
+    steerRate: 0.7, centrifugal: 0.3, steerSpriteThreshold: 0.3, groundLineOffsetRatio: 5 / 72,
+    cameraLead: 4.2, spriteWidth: 2, spriteAspect: 120 / 72,
   },
-  render: { width: 960, height: 540, pixelRatio: 2, playerCarHeight: 92, playerCarGroundY: 500 },
+  render: { width: 960, height: 540, pixelRatio: 2, bucketStep: 8, maxCacheEntries: 400 },
   hud: { pad: 16, fontSize: 16, lineHeight: 22, fontFamily: 'system-ui, sans-serif', color: '#E6EFF6', shadow: '#0D1117' },
 };
 ```
@@ -86,6 +87,10 @@ export function renderRoad(ctx, segments, camera, viewport, theme) // returns Pr
 export function renderSky(ctx, viewport, theme) // sky above the horizon, base grass below
 export function renderHaze(ctx, viewport, theme, config = CONFIG.road) // horizon haze band
 export function horizonY(viewport) // viewport.height / 2
+
+export function projectAhead(segments, camera, viewport, distance, config = CONFIG.road)
+// { screenX, screenY, screenW, scale } for a point `distance` meters ahead, on the camera's lane.
+// The player car uses this. The segment under the camera is clipped at nearPlane and projects off the bottom.
 ```
 
 Curves accumulate a horizontal offset per segment (the "dx" method on Lou's page). Hills come from per-segment elevation. Drawing goes near to far with a clip line so hills hide what is behind them. Kerbs alternate theme colors every `rumbleLength` segments.
@@ -100,7 +105,7 @@ export function getSprite(name, { color, height }) // returns a canvas, rasteriz
 export function drawSprite(ctx, name, { x, y, height, color, flip = false, anchor = 'bottom-center' })
 ```
 
-Livery: replace `currentColor` in the SVG text with the team color before rasterizing. Cache size buckets in steps of 8 px so scaling does not rasterize every frame.
+Livery: replace `currentColor` in the SVG text with the team color before rasterizing. Cache size buckets in steps of `CONFIG.render.bucketStep` (8 px) so scaling does not rasterize every frame. The cache holds `CONFIG.render.maxCacheEntries` (400).
 
 ## engine/backdrop.js (T-109)
 

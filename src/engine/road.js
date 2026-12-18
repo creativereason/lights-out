@@ -78,6 +78,63 @@ function wrap(z, lap) {
   return m < 0 ? m + lap : m;
 }
 
+/**
+ * Project a point on the camera's lane, `distance` meters ahead of the camera.
+ * Returns { screenX, screenY, screenW, scale } or null if it is past the draw distance.
+ * screenX is the lane at camera.x, so the player stays centred on a straight while the road shifts.
+ * Use this for the player car. The segment under the camera is clipped at nearPlane and projects
+ * below the canvas.
+ */
+export function projectAhead(segments, camera, viewport, distance, config) {
+  const cfg = settings(config);
+  const halfW = viewport.width / 2;
+  const halfH = viewport.height / 2;
+  const count = segments.length;
+  const segLen = segmentLengthOf(segments);
+  const lap = segLen * count;
+  const cameraDepth = 1 / Math.tan(((cfg.fieldOfView / 2) * Math.PI) / 180);
+  const projScale = cameraDepth * halfW;
+  const roadW = cfg.roadHalfWidth;
+
+  const camZ = wrap(camera.z ?? 0, lap);
+  const base = findSegment(segments, camZ);
+  const basePct = (camZ - base.z) / segLen;
+  const groundY = base.y1 + (base.y2 - base.y1) * basePct;
+  const ey = cfg.elevationScale;
+  const camY = groundY * ey + (camera.height ?? cfg.cameraHeight);
+  const target = Math.max(distance, cfg.nearPlane);
+
+  let x = 0;
+  let dx = -(base.curve * cfg.curveScale * basePct);
+  const draw = Math.min(cfg.drawDistance, count);
+
+  for (let n = 0; n < draw; n++) {
+    const seg = segments[(base.index + n) % count];
+    const loop = base.index + n >= count ? lap : 0;
+    const z1 = seg.z + loop - camZ;
+    const z2 = z1 + segLen;
+    const xa = x;
+    const xb = x + dx;
+    x = xb;
+    dx += seg.curve * cfg.curveScale;
+    if (z2 < target) continue;
+
+    const span = z2 - z1;
+    const t = span > 0 ? Math.min(1, Math.max(0, (target - z1) / span)) : 0;
+    const z = Math.max(z1 + (z2 - z1) * t, cfg.nearPlane);
+    const xw = xa + (xb - xa) * t;
+    const yw = (seg.y1 + (seg.y2 - seg.y1) * t) * ey;
+    const s = projScale / z;
+    return {
+      screenX: halfW + s * xw,
+      screenY: halfH - s * (yw - camY),
+      screenW: s * roadW,
+      scale: s / halfW,
+    };
+  }
+  return null;
+}
+
 /** Segment at distance z, wrapping past the lap end and for negative z. */
 export function findSegment(segments, z) {
   const segLen = segmentLengthOf(segments);

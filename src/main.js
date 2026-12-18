@@ -5,7 +5,7 @@ import valle from './data/tracks/valle.json';
 import teams from './data/teams.json';
 import { createInput } from './input/input.js';
 import { startLoop } from './engine/loop.js';
-import { buildSegments, findSegment, renderRoad } from './engine/road.js';
+import { buildSegments, findSegment, projectAhead, renderRoad } from './engine/road.js';
 import { loadSprites, drawSprite } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createPlayerCar, spriteForSteer } from './game/car.js';
@@ -68,7 +68,7 @@ function update(dt) {
     }
   }
 
-  camera.z = car.z;
+  camera.z = wrapLap(car.z - CONFIG.car.cameraLead);
   camera.x = car.x;
 }
 
@@ -95,11 +95,14 @@ function drawHud() {
 }
 
 function drawCar() {
+  const spot = projectAhead(segments, camera, viewport, CONFIG.car.cameraLead);
+  if (!spot) return;
   const frame = spriteForSteer(car.steer);
-  const height = CONFIG.render.playerCarHeight;
-  const y = CONFIG.render.playerCarGroundY + height * CONFIG.car.groundLineOffsetRatio;
+  const pixelsPerMeter = spot.scale * (viewport.width / 2);
+  const height = (pixelsPerMeter * CONFIG.car.spriteWidth) / CONFIG.car.spriteAspect;
+  const y = spot.screenY + height * CONFIG.car.groundLineOffsetRatio;
   drawSprite(ctx, frame.name, {
-    x: viewport.width / 2,
+    x: spot.screenX,
     y,
     height,
     color: playerTeam.color,

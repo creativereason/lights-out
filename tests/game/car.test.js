@@ -70,6 +70,18 @@ describe('createPlayerCar', () => {
     expect(fast.x).toBeCloseTo(CONFIG.car.steerRate * STEP, 5);
   });
 
+  it('full steer for half a second at max speed stays on the road from the centre', () => {
+    const car = createPlayerCar();
+    car.speed = CONFIG.car.maxSpeed;
+    const steps = Math.round(0.5 / STEP);
+    for (let i = 0; i < steps; i++) {
+      car.speed = CONFIG.car.maxSpeed;
+      car.update(STEP, { steer: 1, throttle: 1, brake: 0 }, straight);
+    }
+    expect(car.x).toBeGreaterThan(0.2);
+    expect(car.x).toBeLessThan(1);
+  });
+
   it('left curve pushes x positive and right curve pushes x negative', () => {
     const leftCar = createPlayerCar();
     leftCar.speed = CONFIG.car.maxSpeed;

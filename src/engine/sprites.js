@@ -5,8 +5,8 @@ import { CONFIG } from '../config.js';
 
 export const DEFAULTS = {
   pixelRatio: CONFIG.render.pixelRatio,
-  bucketStep: 8,
-  maxCacheEntries: 400,
+  bucketStep: CONFIG.render.bucketStep,
+  maxCacheEntries: CONFIG.render.maxCacheEntries,
 };
 
 // ---- Pure helpers (tested) ----
