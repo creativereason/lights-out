@@ -9,8 +9,12 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-110 runs as a provisional tuning pass by Sonnet. Brian's drive and sign-off are still owed and can overrule any value.
 - Cheapest tier first: Haiku and Sonnet do the work, Opus orchestrates and reviews.
 
+**Merged**
+- T-110 provisional pass: `cameraHeight` 4, `cameraLead` 7.5, `centrifugal` 0.37. Hold rule: full steer holds while `|curve| * centrifugal * speed / maxSpeed <= steerRate`. Tightest margin T5 at 1.17. Brian has not driven it.
+- Headless Chrome screenshots need `--timeout=6000`; with `--virtual-time-budget` sprites never load.
+
 **In progress**
-- T-110 provisional tuning (Sonnet). M3 contracts and briefs (Sonnet, docs only).
+- M3 contracts and briefs (Sonnet, docs only).
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
