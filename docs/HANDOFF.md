@@ -2,6 +2,19 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · claude/opus (orchestrator) · T-101 done, Wave 2 dispatched
+
+**Done**
+- T-101 scaffold merged to `main`: Vite 6, Vitest 3 with jsdom, `index.html` with a 16:9 canvas, placeholder `src/main.js`, empty stubs for every Phase 1 module, smoke test on `valle.json`. `npm test` and `npm run build` pass.
+
+**In progress**
+- Wave 2 running in parallel, each in its own git worktree and branch: T-102 input (Haiku, `task/T-102-input`), T-103 road renderer (Opus, `task/T-103-road`), T-104 sprites (Sonnet, `task/T-104-sprites`).
+- Subagents do not edit `docs/TASKS.md` or `docs/HANDOFF.md`; the orchestrator moves the board on review and merge.
+
+**Know this**
+- `npm install` warns that the esbuild postinstall script was skipped. Build and tests still work.
+- `dev/*.html` preview pages run under `npm run dev` only; `vite build` bundles `index.html` alone.
+
 ## 2026-12-18 · claude/opus (orchestrator) · Phase 0 setup
 
 **Done**
