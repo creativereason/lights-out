@@ -50,6 +50,7 @@ export const CONFIG = {
     cameraLead: 4.2, spriteWidth: 2, spriteAspect: 120 / 72,
   },
   render: { width: 960, height: 540, pixelRatio: 2, bucketStep: 8, maxCacheEntries: 400 },
+  backdrop: { artWidth: 1504, artHeight: 140 },
   hud: { pad: 16, fontSize: 16, lineHeight: 22, fontFamily: 'system-ui, sans-serif', color: '#E6EFF6', shadow: '#0D1117' },
 };
 ```

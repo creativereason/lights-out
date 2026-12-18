@@ -5,9 +5,10 @@ import valle from './data/tracks/valle.json';
 import teams from './data/teams.json';
 import { createInput } from './input/input.js';
 import { startLoop } from './engine/loop.js';
-import { buildSegments, findSegment, projectAhead, renderRoad } from './engine/road.js';
+import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, renderHaze, horizonY } from './engine/road.js';
 import { loadSprites, drawSprite } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
+import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer } from './game/car.js';
 import { BROADCAST } from './theme/broadcast.js';
 
@@ -24,6 +25,7 @@ const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.t
 const input = createInput(window);
 const car = createPlayerCar();
 const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
+const backdrop = createBackdrop(valle.backdrop, valle.backdrop.parallax);
 
 let paused = false;
 let timing = false;
@@ -55,6 +57,7 @@ function update(dt) {
   const segment = findSegment(segments, car.z);
   const prevZ = car.z;
   car.update(dt, input.state, segment);
+  backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
 
   if (timing) lapTime += dt;
 
@@ -122,7 +125,10 @@ function render() {
     return;
   }
 
-  renderRoad(ctx, segments, camera, viewport, BROADCAST);
+  renderSky(ctx, viewport, BROADCAST);
+  backdrop.draw(ctx, viewport, horizonY(viewport));
+  renderRoad(ctx, segments, camera, viewport, BROADCAST, { skipSky: true });
+  renderHaze(ctx, viewport, BROADCAST);
   drawCar();
   drawHud();
 }

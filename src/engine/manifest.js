@@ -1,6 +1,9 @@
 // Sprite URLs for every file in assets/sprites/. Written out literally so Vite bundles each one.
 export const SPRITES = {
   'backdrop/valle-combined': new URL('../../assets/sprites/backdrop/valle-combined.svg', import.meta.url).href,
+  'backdrop/valle-far': new URL('../../assets/sprites/backdrop/valle-far.svg', import.meta.url).href,
+  'backdrop/valle-mid': new URL('../../assets/sprites/backdrop/valle-mid.svg', import.meta.url).href,
+  'backdrop/valle-near': new URL('../../assets/sprites/backdrop/valle-near.svg', import.meta.url).href,
   'car/rear-closed': new URL('../../assets/sprites/car/rear-closed.svg', import.meta.url).href,
   'car/rear-open': new URL('../../assets/sprites/car/rear-open.svg', import.meta.url).href,
   'car/rear-turn-right': new URL('../../assets/sprites/car/rear-turn-right.svg', import.meta.url).href,
