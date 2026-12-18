@@ -9,7 +9,7 @@ import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, render
 import { loadSprites, drawSprite } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
-import { createPlayerCar, spriteForSteer } from './game/car.js';
+import { createPlayerCar, spriteForSteer, countsAsLap } from './game/car.js';
 import { BROADCAST } from './theme/broadcast.js';
 
 const canvas = document.getElementById('game');
@@ -61,9 +61,10 @@ function update(dt) {
 
   if (timing) lapTime += dt;
 
-  if (car.z >= lapLength) {
+  if (car.z < 0 || car.z >= lapLength) {
+    const finished = countsAsLap(prevZ, car.z, lapLength);
     car.z = wrapLap(car.z);
-    if (timing && prevZ < lapLength) {
+    if (timing && finished) {
       lastLap = lapTime;
       if (bestLap == null || lastLap < bestLap) bestLap = lastLap;
       lapTime = 0;

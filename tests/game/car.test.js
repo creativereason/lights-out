@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../../src/config.js';
-import { createPlayerCar, spriteForSteer } from '../../src/game/car.js';
+import { createPlayerCar, spriteForSteer, countsAsLap } from '../../src/game/car.js';
 
 const STEP = CONFIG.loop.step;
 const straight = { curve: 0 };
@@ -108,17 +108,56 @@ describe('createPlayerCar', () => {
     expect(full.x).toBeGreaterThan(halfDx * 3);
   });
 
-  it('off the road, slows toward offRoadMaxSpeed and will not throttle past it', () => {
+  it('off the road, throttle does not raise speed and speed falls to 0', () => {
     const car = createPlayerCar();
     car.x = 1.2;
     car.speed = 80;
-    car.update(STEP, idle, straight);
+    car.update(STEP, throttle, straight);
     expect(car.speed).toBeLessThan(80);
-    expect(car.speed).toBeGreaterThan(CONFIG.car.offRoadMaxSpeed);
+    expect(car.speed).toBeCloseTo(80 - CONFIG.car.offRoadDecel * STEP, 8);
 
-    drive(car, throttle, straight, 300);
-    expect(car.speed).toBe(CONFIG.car.offRoadMaxSpeed);
+    const stepsToStop = Math.ceil(80 / CONFIG.car.offRoadDecel / STEP) + 2;
+    drive(car, throttle, straight, stepsToStop);
+    expect(car.speed).toBe(0);
     expect(Math.abs(car.x)).toBeGreaterThan(1);
+  });
+
+  it('back on the road inside the limit, throttle does nothing until offRoadHold has passed', () => {
+    const car = createPlayerCar();
+    car.x = 1.2;
+    car.speed = 40;
+    car.update(STEP, idle, straight);
+    expect(car.leftZ).not.toBeNull();
+
+    car.x = 0.4;
+    car.update(STEP, throttle, straight);
+    expect(car.speed).toBe(0);
+    expect(car.hold).toBe(CONFIG.car.offRoadHold);
+
+    const holdSteps = Math.round(CONFIG.car.offRoadHold / STEP);
+    drive(car, throttle, straight, holdSteps - 1);
+    expect(car.speed).toBe(0);
+
+    drive(car, throttle, straight, holdSteps);
+    car.update(STEP, throttle, straight);
+    expect(car.speed).toBeGreaterThan(0);
+  });
+
+  it('still off at offLimit, resets to x 0, speed 0, and resetBack meters before the exit', () => {
+    const car = createPlayerCar();
+    car.z = 200;
+    car.x = 1.2;
+    car.speed = 80;
+    car.update(STEP, throttle, straight);
+    const exitZ = car.leftZ;
+    expect(exitZ).toBe(200);
+
+    const limitSteps = Math.round(CONFIG.car.offLimit / STEP) - 1;
+    drive(car, throttle, straight, limitSteps);
+    expect(car.x).toBe(0);
+    expect(car.speed).toBe(0);
+    expect(car.z).toBeCloseTo(exitZ - CONFIG.car.resetBack, 8);
+    expect(car.hold).toBe(CONFIG.car.offRoadHold);
   });
 
   it('advances z by speed * dt', () => {
@@ -133,6 +172,16 @@ describe('createPlayerCar', () => {
     car.speed = 10;
     car.update(STEP, { steer: -0.4, throttle: 0, brake: 0 }, straight);
     expect(car.steer).toBe(-0.4);
+  });
+});
+
+describe('countsAsLap', () => {
+  it('does not count a reset that moves z backward across the start line', () => {
+    expect(countsAsLap(10, -70, 4200)).toBe(false);
+  });
+
+  it('counts a forward cross of the lap line', () => {
+    expect(countsAsLap(4190, 4210, 4200)).toBe(true);
   });
 });
 

@@ -45,7 +45,8 @@ export const CONFIG = {
   },
   input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1 },
   car: {
-    maxSpeed: 95, accel: 14, brake: 38, coastDecel: 6, offRoadDecel: 30, offRoadMaxSpeed: 25,
+    maxSpeed: 95, accel: 14, brake: 38, coastDecel: 6, offRoadDecel: 30,
+    offRoadHold: 3, offLimit: 4, resetBack: 80,
     steerRate: 0.7, centrifugal: 0.3, steerSpriteThreshold: 0.3, groundLineOffsetRatio: 5 / 72,
     cameraLead: 4.2, spriteWidth: 2, spriteAspect: 120 / 72,
   },
@@ -120,10 +121,13 @@ export function createBackdrop(layers, parallax) // layers: { far, mid, near } s
 
 ```js
 export function createPlayerCar(config = CONFIG.car) // returns Car
-// Car: { z, x, speed, steer, update(dt, inputState, segment) }
+// Car: { z, x, speed, steer, hold, offTime, leftZ, update(dt, inputState, segment) }
+
+export function updateOffTrack(car, dt, exitZ, config = CONFIG.car) // true if the car was reset
+export function countsAsLap(prevZ, nextZ, lapLength) // false when z moved backward
 ```
 
-Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). Off the road (`|x| > 1`) the car slows to `offRoadMaxSpeed`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap.
+Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). Off the road (`|x| > 1`) throttle does nothing and `offRoadDecel` slows the car to 0. Back on the road, throttle stays ignored for `offRoadHold` seconds. Still off after `offLimit` seconds, `updateOffTrack` places the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, then applies the same hold. The player and the AI call that one function. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
 
 ## engine/loop.js (T-108)
 
