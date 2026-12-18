@@ -2,6 +2,16 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · claude/opus (orchestrator) · resumed; autonomous run to v1
+
+**Decision**
+- Brian asked for an unattended run to a first version. v1 scope: M1 with a provisional feel pass, M3 race, M4 F1 layer, input polish (T-201, T-202), M5 weekend and style, M7 ship (T-701 to T-703). M6 depth (T-601 to T-605) moves to v1.1.
+- T-110 runs as a provisional tuning pass by Sonnet. Brian's drive and sign-off are still owed and can overrule any value.
+- Cheapest tier first: Haiku and Sonnet do the work, Opus orchestrates and reviews.
+
+**In progress**
+- T-110 provisional tuning (Sonnet). M3 contracts and briefs (Sonnet, docs only).
+
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
 **Merged**
