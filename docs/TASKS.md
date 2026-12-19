@@ -46,7 +46,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-401.md`. Also edits `src/game/car.js` (`mods` argument, `spriteForSteer` signature). Starts after T-307 (also edits car.js) |
+| T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-401.md`. Reviewed by Opus. `createAero`, `NO_MODS`, `combineMods`, `Car.update(..., mods)`. Unchanged behavior without mods. With aero open, full steer cannot hold most corners at apex speed (by design: close it before corners; braking auto-closes). T-404: pass `aero.state().open` to `spriteForSteer` for the player |
 | T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-402.md`. Reviewed by Opus. Full charge boosts about 4.9 s; one full-brake stop from 90 m/s refills about 0.4. Lower `harvestPerSecond` to 0.15 in tuning if boost feels too plentiful |
 | T-403 | HUD meters for aero state and battery | S | S | T-401, T-402 contracts | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-403.md`. Reviewed by Opus. Low battery flash wins over boost color. Some layout multipliers inline. Seen only through a mock context; T-404 checks on screen |
 | T-404 | M4 integration: aero, battery and meters in `src/main.js` | M | S | T-306, T-401, T-402, T-403 | todo | | Brief: `docs/tasks/T-404.md`. Only M4 task that edits `src/main.js` |
