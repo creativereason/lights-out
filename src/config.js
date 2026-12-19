@@ -97,6 +97,7 @@ export const CONFIG = {
     width: 960,
     height: 540,
     pixelRatio: 2,
+    touchPixelRatio: 1.5, // coarse pointer (phones and tablets), T-206
     bucketStep: 8,
     maxCacheEntries: 400,
   },
