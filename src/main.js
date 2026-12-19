@@ -9,7 +9,12 @@ import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, render
 import { loadSprites, drawSprite } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
-import { createPlayerCar, spriteForSteer, countsAsLap } from './game/car.js';
+import { createPlayerCar, spriteForSteer } from './game/car.js';
+import { createStart } from './game/start.js';
+import { placeProps } from './game/props.js';
+import { createAiCar, buildPaceMap } from './game/ai.js';
+import { createRace, gridPosition } from './game/race.js';
+import { resolveCollisions } from './game/collisions.js';
 import { BROADCAST } from './theme/broadcast.js';
 
 const canvas = document.getElementById('game');
@@ -19,21 +24,56 @@ canvas.height = CONFIG.render.height;
 
 const viewport = { width: CONFIG.render.width, height: CONFIG.render.height };
 const segments = buildSegments(valle);
+placeProps(segments, valle);
+const pace = buildPaceMap(valle, segments);
 const lapLength = valle.length_m;
+const segLen = lapLength / segments.length;
 const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.teams[0];
+const opponents = teams.teams.filter((t) => t !== playerTeam);
+
+// Debug URL parameters: ?go=1 skips the start, ?ff=SECONDS fast-forwards with the player on
+// autopilot, ?freeze=1 pauses after that, ?z=METERS puts the player at that z, ?auto=1 keeps the autopilot on.
+const params = new URLSearchParams(window.location.search);
+const debugAuto = params.has('ff') || params.get('auto') === '1';
 
 const input = createInput(window);
-const car = createPlayerCar();
+const car = debugAuto ? createAiCar(playerTeam, 0) : createPlayerCar();
+car.id = playerTeam.id;
 const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
 const backdrop = createBackdrop(valle.backdrop, valle.backdrop.parallax);
+const start = createStart();
+
+// Grid: slot order is the race order. The player takes playerSlot, opponents fill the rest in team order.
+const aiCars = [];
+const entries = [];
+{
+  let opp = 0;
+  const total = opponents.length + 1;
+  for (let slot = 0; slot < total; slot++) {
+    if (slot === CONFIG.race.playerSlot) {
+      entries.push({ id: car.id, name: 'You', team: playerTeam, isPlayer: true });
+      const g = gridPosition(slot, lapLength);
+      car.z = g.z;
+      car.x = g.x;
+    } else {
+      const ai = createAiCar(opponents[opp], opp);
+      const g = gridPosition(slot, lapLength);
+      ai.z = g.z;
+      ai.x = g.x;
+      aiCars.push(ai);
+      entries.push({ id: ai.id, name: ai.name, team: ai.team, isPlayer: false });
+      opp++;
+    }
+  }
+}
+const race = createRace(entries, lapLength);
+const allCars = [car, ...aiCars];
 
 let paused = false;
-let timing = false;
-let lap = 1;
-let lapTime = 0;
-let lastLap = null;
-let bestLap = null;
 let spritesReady = false;
+let penaltyApplied = false;
+let raceStarted = false;
+let goTime = 0;
 
 function wrapLap(z) {
   const m = z % lapLength;
@@ -47,71 +87,213 @@ function formatTime(seconds) {
   return `${m}:${s.toFixed(3).padStart(6, '0')}`;
 }
 
-function update(dt) {
-  input.update(dt);
-  if (input.pressed('pause')) paused = !paused;
-  if (paused) return;
-
-  if (!timing && input.state.throttle > 0) timing = true;
-
-  const segment = findSegment(segments, car.z);
-  const prevZ = car.z;
-  car.update(dt, input.state, segment);
-  backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
-
-  if (timing) lapTime += dt;
-
-  if (car.z < 0 || car.z >= lapLength) {
-    const finished = countsAsLap(prevZ, car.z, lapLength);
-    car.z = wrapLap(car.z);
-    if (timing && finished) {
-      lastLap = lapTime;
-      if (bestLap == null || lastLap < bestLap) bestLap = lastLap;
-      lapTime = 0;
-      lap += 1;
-    }
+function step(dt, ctrl, canDrive) {
+  start.update(dt, ctrl.throttle);
+  const st = start.state();
+  const go = st.phase === 'go';
+  if (go && !raceStarted) {
+    raceStarted = true;
+    race.start();
+  }
+  if (raceStarted) goTime += dt;
+  if (st.penalty > 0 && !penaltyApplied) {
+    penaltyApplied = true;
+    race.addPenalty(car.id, st.penalty);
   }
 
+  const segment = findSegment(segments, car.z);
+  const over = race.state().phase === 'over';
+  const driving = go && !over && canDrive;
+  if (debugAuto) {
+    const ctx2 = { pace, cars: allCars };
+    if (go) car.update(dt, segments, ctx2);
+  } else {
+    const live = driving ? ctrl : { throttle: 0, brake: 0, steer: ctrl.steer };
+    car.update(dt, live, segment);
+  }
+  if (go) for (const ai of aiCars) ai.update(dt, segments, { pace, cars: allCars });
+
+  resolveCollisions(allCars, segments, dt);
+  for (const c of allCars) c.z = wrapLap(c.z);
+
+  const positions = {};
+  for (const c of allCars) positions[c.id] = { z: c.z, speed: c.speed };
+  race.update(dt, positions);
+
+  backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
   camera.z = wrapLap(car.z - CONFIG.car.cameraLead);
   camera.x = car.x;
 }
 
-function drawHud() {
-  const { pad, fontSize, lineHeight, fontFamily, color, shadow } = CONFIG.hud;
-  const kmh = Math.round(car.speed * 3.6);
-  const lines = [
-    `${kmh} km/h`,
-    `Lap ${lap}  ${formatTime(timing ? lapTime : 0)}`,
-    `Last ${formatTime(lastLap)}   Best ${formatTime(bestLap)}`,
-    paused ? 'Paused  Esc or P to resume' : 'Arrows or WASD drive  Esc or P pauses',
-  ];
+function update(dt) {
+  input.update(dt);
+  if (input.pressed('pause')) paused = !paused;
+  if (paused) return;
+  step(dt, input.state, true);
+}
 
-  ctx.font = `${fontSize}px ${fontFamily}`;
-  ctx.textAlign = 'left';
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyR' && race.state().phase === 'over') window.location.reload();
+});
+
+function drawText(lines, x, y, lineHeight, align = 'left') {
+  ctx.textAlign = align;
   ctx.textBaseline = 'top';
   lines.forEach((line, i) => {
-    const y = pad + i * lineHeight;
-    ctx.fillStyle = shadow;
-    ctx.fillText(line, pad + 1, y + 1);
-    ctx.fillStyle = color;
-    ctx.fillText(line, pad, y);
+    ctx.fillStyle = CONFIG.hud.shadow;
+    ctx.fillText(line, x + 1, y + i * lineHeight + 1);
+    ctx.fillStyle = CONFIG.hud.color;
+    ctx.fillText(line, x, y + i * lineHeight);
   });
 }
 
-function drawCar() {
-  const spot = projectAhead(segments, camera, viewport, CONFIG.car.cameraLead);
-  if (!spot) return;
-  const frame = spriteForSteer(car.steer);
+function drawLights() {
+  const st = start.state();
+  if (st.phase === 'go') return;
+  const { lightRadius, lightGap, lightTop, lightOn, lightOff } = CONFIG.hud;
+  const n = CONFIG.start.lights;
+  const span = n * lightRadius * 2 + (n - 1) * lightGap;
+  const x0 = (viewport.width - span) / 2 + lightRadius;
+  for (let i = 0; i < n; i++) {
+    ctx.beginPath();
+    ctx.arc(x0 + i * (lightRadius * 2 + lightGap), lightTop + lightRadius, lightRadius, 0, Math.PI * 2);
+    ctx.fillStyle = i < st.lightsOn ? lightOn : lightOff;
+    ctx.fill();
+    ctx.strokeStyle = CONFIG.hud.shadow;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+function drawHud() {
+  const { pad, fontSize, lineHeight, fontFamily, tableLineHeight } = CONFIG.hud;
+  ctx.font = `${fontSize}px ${fontFamily}`;
+  const rs = race.state();
+  const me = rs.cars.find((c) => c.isPlayer);
+  const kmh = Math.round(car.speed * 3.6);
+  const gap = me.gapAhead == null ? 'Leader' : `+${me.gapAhead.toFixed(1)}s`;
+  const lines = [
+    `P${me.position}/${rs.cars.length}   Lap ${me.lap}/${rs.laps}`,
+    `${kmh} km/h   Gap ${gap}`,
+    `Last ${formatTime(me.lastLap)}   Best ${formatTime(me.bestLap)}`,
+    paused ? 'Paused  Esc or P to resume' : 'Arrows or WASD drive  Esc or P pauses',
+  ];
+  drawText(lines, pad, pad, lineHeight);
+
+  const st = start.state();
+  if (st.reaction != null && goTime < CONFIG.hud.reactionShowS) {
+    drawText([`Reaction ${st.reaction.toFixed(3)}s`], viewport.width / 2, 70, lineHeight, 'center');
+  }
+  if (st.jumpStart) {
+    drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 92, lineHeight, 'center');
+  }
+
+  if (rs.phase === 'over') {
+    const rows = race.results();
+    const top = 130;
+    ctx.fillStyle = 'rgba(13, 17, 23, 0.8)';
+    ctx.fillRect(viewport.width / 2 - 260, top - 12, 520, (rows.length + 3) * tableLineHeight + 16);
+    const out = ['Results'];
+    for (const r of rows) {
+      const time = r.finished ? formatTime(r.totalTime) : `${r.laps} laps`;
+      const pen = r.penalty ? ` (+${r.penalty}s)` : '';
+      out.push(`${r.position}. ${r.name.padEnd(10)} ${time}${pen}  best ${formatTime(r.bestLap)}${r.isPlayer ? '  <' : ''}`);
+    }
+    out.push('Press R to restart');
+    ctx.font = `${fontSize}px monospace`;
+    drawText(out, viewport.width / 2 - 244, top, tableLineHeight);
+    ctx.font = `${fontSize}px ${fontFamily}`;
+  }
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+// Screen position of a point on segment `seg` at z, interpolated between its near and far edges.
+function projectOn(byIndex, seg, z) {
+  const near = byIndex.get(seg.index);
+  if (!near) return null;
+  const far = byIndex.get((seg.index + 1) % segments.length) ?? near;
+  const t = Math.min(1, Math.max(0, (z - seg.z) / segLen));
+  return {
+    screenX: lerp(near.screenX, far.screenX, t),
+    screenY: lerp(near.screenY, far.screenY, t),
+    screenW: lerp(near.screenW, far.screenW, t),
+    scale: lerp(near.scale, far.scale, t),
+    clipY: near.clipY,
+  };
+}
+
+function drawCarSprite(frame, spot, color, flip) {
   const pixelsPerMeter = spot.scale * (viewport.width / 2);
   const height = (pixelsPerMeter * CONFIG.car.spriteWidth) / CONFIG.car.spriteAspect;
   const y = spot.screenY + height * CONFIG.car.groundLineOffsetRatio;
-  drawSprite(ctx, frame.name, {
-    x: spot.screenX,
-    y,
-    height,
-    color: playerTeam.color,
-    flip: frame.flip,
-  });
+  drawSprite(ctx, frame, { x: spot.screenX, y, height, color, flip });
+}
+
+function drawScene(projected) {
+  const byIndex = new Map();
+  for (const p of projected) byIndex.set(p.segment.index, p);
+
+  const items = [];
+  const camZ = camera.z;
+  const depthOf = (z) => (((z - camZ) % lapLength) + lapLength) % lapLength;
+
+  for (const p of projected) {
+    for (const s of p.segment.sprites ?? []) {
+      items.push({ depth: depthOf(p.segment.z), kind: 'prop', p, s });
+    }
+  }
+  for (const ai of aiCars) {
+    const d = depthOf(ai.z);
+    if (d < 1) continue;
+    items.push({ depth: d, kind: 'ai', car: ai });
+  }
+  items.push({ depth: CONFIG.car.cameraLead, kind: 'player' });
+  items.sort((a, b) => b.depth - a.depth);
+
+  const halfW = viewport.width / 2;
+  for (const it of items) {
+    if (it.kind === 'prop') {
+      const { p, s } = it;
+      const pxPerM = p.scale * halfW;
+      const h = s.heightM * s.scale * pxPerM;
+      if (h < 1) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, viewport.width, p.clipY);
+      ctx.clip();
+      drawSprite(ctx, s.name, {
+        x: p.screenX + s.offset * p.screenW,
+        y: p.screenY,
+        height: h,
+        flip: s.flip,
+      });
+      ctx.restore();
+    } else if (it.kind === 'ai') {
+      const ai = it.car;
+      const seg = findSegment(segments, ai.z);
+      const base = projectOn(byIndex, seg, ai.z);
+      if (!base) continue;
+      const spot = { ...base, screenX: base.screenX + ai.x * base.screenW };
+      const frame = spriteForSteer(ai.steer);
+      const spinning = ai.spin > 0;
+      if (spinning && Math.floor(ai.spin * 10) % 2 === 0) continue; // blink while spun
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, viewport.width, base.clipY);
+      ctx.clip();
+      drawCarSprite(frame.name, spot, ai.team.color, frame.flip);
+      ctx.restore();
+    } else {
+      const spot = projectAhead(segments, camera, viewport, CONFIG.car.cameraLead);
+      if (!spot) continue;
+      if (car.spin > 0 && Math.floor(car.spin * 10) % 2 === 0) continue;
+      const frame = spriteForSteer(car.steer);
+      drawCarSprite(frame.name, spot, playerTeam.color, frame.flip);
+    }
+  }
 }
 
 function render() {
@@ -128,11 +310,30 @@ function render() {
 
   renderSky(ctx, viewport, BROADCAST);
   backdrop.draw(ctx, viewport, horizonY(viewport));
-  renderRoad(ctx, segments, camera, viewport, BROADCAST, { skipSky: true });
+  const projected = renderRoad(ctx, segments, camera, viewport, BROADCAST, { skipSky: true });
   renderHaze(ctx, viewport, BROADCAST);
-  drawCar();
+  drawScene(projected);
+  drawLights();
   drawHud();
 }
+
+function applyDebug() {
+  if (params.has('ff')) {
+    const secs = parseFloat(params.get('ff'));
+    const stepS = CONFIG.loop.step;
+    const none = { throttle: 0, brake: 0, steer: 0 };
+    for (let t = 0; t < secs; t += stepS) step(stepS, none, true);
+  }
+  if (params.has('z')) {
+    car.z = wrapLap(parseFloat(params.get('z')));
+    camera.z = wrapLap(car.z - CONFIG.car.cameraLead);
+  }
+  if (params.get('go') === '1') {
+    for (let i = 0; i < 2000 && start.state().phase !== 'go'; i++) step(CONFIG.loop.step, { throttle: 0, brake: 0, steer: 0 }, true);
+  }
+  if (params.get('freeze') === '1') paused = true;
+}
+applyDebug();
 
 loadSprites(SPRITES)
   .then(() => {

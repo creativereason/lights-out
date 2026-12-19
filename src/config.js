@@ -78,6 +78,10 @@ export const CONFIG = {
     fontFamily: 'system-ui, sans-serif',
     color: '#E6EFF6',
     shadow: '#0D1117',
+    reactionShowS: 4, // seconds the reaction time stays on screen after lights out
+    lightRadius: 14, lightGap: 12, lightTop: 24, // start lights, px
+    lightOn: '#E5342D', lightOff: '#2A2F38',
+    tableLineHeight: 24, // results table row height, px
   },
 
   // Lights-out start (T-304).
