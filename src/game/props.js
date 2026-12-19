@@ -39,7 +39,9 @@ export function placeProps(segments, track, config = CONFIG.props) {
     const over = prop.side === 'over';
     const sides = over ? [0] : prop.side === 'both' ? [-1, 1] : [prop.side === 'left' ? -1 : 1];
     // Smallest |offset| that keeps the sprite off the kerb.
-    const clear = 1 + road.kerbWidthRatio + def.widthM / 2 / road.roadHalfWidth + config.margin;
+    // Side-on props only reach out by their depth, not their length.
+    const reach = def.sideOn ? def.depthM : def.widthM;
+    const clear = 1 + road.kerbWidthRatio + reach / 2 / road.roadHalfWidth + config.margin;
     const mag = Math.max(prop.offset ?? 0, config.minOffset, clear);
 
     for (let i = 0; i < steps; i++) {
@@ -55,10 +57,41 @@ export function placeProps(segments, track, config = CONFIG.props) {
           widthM: def.widthM,
           scale,
           flip: side < 0,
+          z, // exact position along the lap, for smooth drawing between segment edges
+          sideOn: !!def.sideOn,
+          lengthM: def.lengthM ?? def.widthM,
+          depthM: def.depthM ?? 0,
+          side,
         });
         placed++;
       }
     }
   }
   return placed;
+}
+
+/**
+ * Split a side-on prop of length lengthM centred at `depth` (meters ahead of the camera, may be
+ * negative once the centre has passed) into vertical strips between nearM and farM.
+ * Returns [{ d0, d1, u0, u1 }] ordered from the near end, where d is depth and u0 < u1 are the
+ * source fractions (0..1) across the sprite. side is 1 for a prop right of the road, -1 for left:
+ * the sprite is mapped so it reads correctly from the road, so on the right u grows toward the camera.
+ * Returns [] when no part lies between nearM and farM.
+ */
+export function sideOnStrips(depth, lengthM, side, stripCount, nearM, farM) {
+  const start = depth - lengthM / 2;
+  const end = depth + lengthM / 2;
+  const a = Math.max(start, nearM);
+  const b = Math.min(end, farM);
+  if (b <= a) return [];
+  const n = Math.max(1, Math.floor(stripCount));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const d0 = a + ((b - a) * i) / n;
+    const d1 = a + ((b - a) * (i + 1)) / n;
+    const t0 = (d0 - start) / lengthM; // 0 at the near end
+    const t1 = (d1 - start) / lengthM;
+    out.push(side > 0 ? { d0, d1, u0: 1 - t1, u1: 1 - t0 } : { d0, d1, u0: t0, u1: t1 });
+  }
+  return out;
 }
