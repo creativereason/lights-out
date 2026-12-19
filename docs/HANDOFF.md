@@ -21,8 +21,11 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 
 - T-303 collisions merged. 119 tests.
 
+- T-306 M3 integration merged: three-lap race against five AI cars, start lights, props, collisions, text HUD with results. Screenshot check only; nobody has hand-driven a race yet. Headless screenshots need `--timeout=15000`.
+- M3 is playable at `npm run dev`. Brian's drive is owed for M1 and M3 feel.
+
 **In progress**
-- T-306 M3 integration (Sonnet). v1 contracts and briefs for M4, M5, M7 (Sonnet, docs only).
+- v1 contracts and briefs for M4, M5, M7 (Sonnet, docs only). T-307 M3 polish is ready.
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 

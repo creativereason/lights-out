@@ -37,7 +37,8 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-303 | Car-to-car and prop collisions, spin-out | M | M | T-301, T-302, T-111 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-303.md`. Reviewed by Opus. 17 tests. Spinning cars are not re-spun; prop cooldown is per prop. car.js does not count down `hold` while off the road |
 | T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-304.md`. Reviewed by Opus. Throttle on the step that reaches go counts as a jump start; reaction counts from steps that begin in go |
 | T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-305.md`. Reviewed by Opus. Lap count uses wrapped deltas and max distance, so a backward reset never adds a lap |
-| T-306 | M3 integration: lights, AI field, props, collisions, race and text HUD in `src/main.js` | M | M | T-301, T-302, T-303, T-304, T-305 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-306.md`. Only this task edits `src/main.js`. |
+| T-306 | M3 integration: lights, AI field, props, collisions, race and text HUD in `src/main.js` | M | M | T-301, T-302, T-303, T-304, T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-306.md`. Reviewed by Opus from screenshots. Playable 3-lap race vs 5 AI. Debug params in main.js: `?ff=`, `?auto=1`, `?go=1`, `?z=`, `?freeze=1`. Follow-ups in T-307 |
+| T-307 | M3 polish: freeze player after finish, finish AI cars for results, draw cars just behind the camera, count down `hold` off-road | M | S | T-306 | ready | | From T-306 review. Hand-drive check of collisions and jump start |
 
 ## Phase 3: F1 layer (M4)
 
