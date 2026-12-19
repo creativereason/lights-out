@@ -26,6 +26,7 @@ import { drawSideOn } from './engine/sideOn.js';
 import { createAiCar, buildPaceMap } from './game/ai.js';
 import { createRace, gridPosition } from './game/race.js';
 import { createFinish, isRaceOver } from './game/finish.js';
+import { createRecorder, ghostAt, loadGhost, saveIfBest } from './game/ghost.js';
 import { createWeekend, createQualifying, qualifyingStart } from './game/session.js';
 import { resolveCollisions } from './game/collisions.js';
 import { gridCardRows, resultsCardRows, drawGridCard, drawResultsCard } from './ui/cards.js';
@@ -61,16 +62,18 @@ const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.t
 //   ?ff=SECONDS fast-forwards the race with the player on autopilot. ?freeze=1 pauses after that.
 //   ?z=METERS puts the player at that z. ?auto=1 keeps the player on autopilot. ?qff=SECONDS fast-forwards qualifying (use with ?auto=1).
 //   ?stage=grid|flag|cut|parc|results jumps to that stage with the player on autopilot.
+//   ?noghost=1 hides the best-lap ghost in qualifying (T-603).
 //   ?aero=1 holds the aero toggle on, ?boost=1 holds boost and throttle down (for screenshots).
 const params = new URLSearchParams(window.location.search);
 const dbgStage = params.get('stage');
 const debugAuto = params.has('ff') || params.get('auto') === '1' || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
 const dbgRace = params.get('skipq') === '1' || params.has('ff') || params.get('go') === '1' || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
+const dbgNoGhost = params.get('noghost') === '1';
 const dbgAero = params.get('aero') === '1';
 const dbgBoost = params.get('boost') === '1';
 
 // Any debug parameter bypasses the title screen. ?title=1 forces it.
-const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'aero', 'boost', 'freeze'];
+const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze'];
 const bypassTitle = DEBUG_KEYS.some((k) => params.has(k)) && params.get('title') !== '1';
 const initialScreen = !bypassTitle ? 'title' : dbgStage === 'grid' ? 'grid' : dbgRace ? 'race' : 'quali';
 const screens = createScreens(initialScreen);
@@ -116,6 +119,9 @@ let battery = createBattery();
 let start = createStart();
 let race = null;
 let quali = null;
+let ghostRecorder = null;
+let ghostLap = null; // stored best qualifying lap on this track (T-603)
+let ghostPose = null; // ghost state this frame, or null
 let finish = createFinish();
 let lowerThirds = createLowerThirds();
 let prevRace = null;
@@ -170,6 +176,10 @@ function beginQuali() {
   car.speed = s.speed;
   quali = createQualifying(lapLength);
   quali.start();
+  ghostRecorder = createRecorder(CONFIG.ghost, lapLength);
+  ghostRecorder.start();
+  ghostLap = dbgNoGhost ? null : loadGhost(storage, valle.id);
+  ghostPose = null;
   syncCamera();
 }
 
@@ -296,8 +306,16 @@ function stepQuali(dt, ctrl, confirm) {
   driveCars(dt, live, true);
   quali.update(dt, { z: car.z, speed: car.speed });
   if (confirm) quali.skip();
+  const qs = quali.state();
+  if (qs.phase === 'timed' || (qs.phase === 'done' && qs.lapTime != null)) {
+    ghostRecorder.sample(qs.lapTime, wrapLap(car.z), car.x, car.steer, playerAero().state().open);
+  } else if (qs.phase === 'out') {
+    ghostRecorder.start(); // a reset restarts the timed lap, so drop what was recorded
+  }
+  ghostPose = ghostLap && qs.phase === 'timed' ? ghostAt(ghostLap, qs.lapTime) : null;
   const result = quali.result();
   if (result) {
+    if (result.playerTime != null) saveIfBest(storage, valle.id, ghostRecorder.lap());
     weekend.finishQualifying(result.playerTime, aiConfigFor(settings));
     enterGrid();
   }
@@ -671,6 +689,12 @@ function drawScene(projected) {
     if (d > lapLength / 2) continue; // behind the camera
     items.push({ depth: d, kind: 'ai', car: ai });
   }
+  if (ghostPose && screenName() === 'quali') {
+    const d = depthOf(ghostPose.z);
+    if (d <= lapLength / 2) {
+      items.push({ depth: d, kind: 'ai', car: { ...ghostPose, team: playerTeam, spin: 0, aero: { state: () => ({ open: ghostPose.open }) }, ghost: true } });
+    }
+  }
   items.push({ depth: CONFIG.car.cameraLead, kind: 'player' });
   items.sort((a, b) => b.depth - a.depth);
 
@@ -714,6 +738,7 @@ function drawScene(projected) {
       ctx.beginPath();
       ctx.rect(0, 0, viewport.width, base.clipY);
       ctx.clip();
+      if (ai.ghost) ctx.globalAlpha = CONFIG.ghost.alpha;
       drawCarSprite(frame.name, spot, ai.team.color, frame.flip);
       ctx.restore();
     } else {

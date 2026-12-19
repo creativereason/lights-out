@@ -238,6 +238,7 @@ export const CONFIG = {
     referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 recalibrated it
     runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
   },
+  ghost: { hz: 20, alpha: 0.4, storagePrefix: 'lightsout.ghost.', version: 1 }, // T-603: best qualifying lap ghost
   finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
   settings: {
     storageKey: 'lights-out.settings.v1',
