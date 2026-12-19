@@ -149,14 +149,19 @@ export const CONFIG = {
 
   // Opponent driving (T-302).
   ai: {
-    skills: [0.97, 0.95, 0.93, 0.91, 0.89], // pace factor per opponent, by opponent index
-    lookAheadM: 400, brakeDecel: 12, // m/s^2 the AI plans to brake with (below car.brake)
+    // Pace factor per opponent, by opponent index. 1 is the reference driver; skill scales corner
+    // speed and the braking plan, not the car (same top speed, aero and battery as the player).
+    skills: [1.007, 1, 0.993, 0.986, 0.979],
+    lookAheadM: 400,
+    cornerSkillGain: 1.5, // corner cap = apex * (1 + gain * (skill - 1))
+    brakeShare: 0.8, brakeShareGain: 2, brakeShareMin: 0.5, // planned share of the real brake curve at skill 1, per skill
     lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
-    steerGain: 2.5, throttleBand: 3, // steer per half-width of error; m/s over target before braking
+    steerGain: 2.5, throttleBand: 0.5, brakeBand: 1.5, // steer per half-width; m/s over target before braking; m/s more to full brake
     overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+    gapMinSpeed: 10, // m/s floor when turning the gap to the car ahead into seconds
+    boostAttackM: 150, // boost within battery.overtakeGapS of the car ahead if no corner within this many meters
+    boostCharge: 0.3, boostStraightM: 200, // or when charge is at least this and no corner within this many meters
   },
-
-  // Car and prop collisions (T-303).
   collisions: {
     carLength: 5, carWidth: 0.3, // meters along z, half-widths across x
     bumpPush: 0.15, rearSpeedFactor: 0.9, // x push per bump, rear car speed cap as a share of front speed
@@ -194,7 +199,7 @@ export const CONFIG = {
   lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 36, width: 360, height: 56 },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
-    referenceLapS: 69.7, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
+    referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 recalibrated it
     runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
   },
   finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
@@ -202,7 +207,7 @@ export const CONFIG = {
     storageKey: 'lights-out.settings.v1',
     laps: { min: 1, max: 5, default: 3 },
     sound: { default: true },
-    difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
+    difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
   },
   // T-506: weekend flow in main.js and the speed readout in hud/hud.js.
   readout: { pad: 16, speedSize: 34, unitSize: 13, unitGap: 40, lapSize: 16, panelWidth: 150, panelPad: 10, panelLapRow: 22 },

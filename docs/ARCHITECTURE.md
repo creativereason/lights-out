@@ -176,11 +176,14 @@ props: {
   },
 },
 ai: {
-  skills: [0.97, 0.95, 0.93, 0.91, 0.89], // pace factor per opponent, by opponent index
-  lookAheadM: 150, brakeDecel: 28, // m/s^2 the AI plans to brake with (below car.brake)
+  skills: [1.007, 1, 0.993, 0.986, 0.979], // pace factor per opponent, by opponent index (T-316)
+  lookAheadM: 400,
+  cornerSkillGain: 1.5, // corner cap = apex * (1 + gain * (skill - 1))
+  brakeShare: 0.8, brakeShareGain: 2, brakeShareMin: 0.5, // planned share of the real brake curve
   lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
-  steerGain: 2.5, throttleBand: 3, // steer per half-width of error; m/s over target before braking
-  overtakeGapM: 18, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+  steerGain: 2.5, throttleBand: 0.5, brakeBand: 1.5, // steer per half-width; m/s over target before braking; to full brake
+  overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+  gapMinSpeed: 10, boostAttackM: 150, boostCharge: 0.3, boostStraightM: 200, // battery use
 },
 collisions: {
   carLength: 5, carWidth: 0.3, // meters along z, half-widths across x
@@ -235,11 +238,21 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) // returns AiCar
 // ctx: { pace: PaceMap, cars: Car[] }   cars lists every other car, player included
 
 export function gridSlotToSkill(index, config = CONFIG.ai) // config.skills[index], clamped to the list
+export function skillPace(skill, config = CONFIG.ai)        // { corner, share } (T-316)
+export function brakeFromSpeed(cap, distance, share, carCfg = CONFIG.car) // m/s (T-316)
 ```
 
-`createAiCar` builds on `createPlayerCar` and drives it with a synthetic input `{ steer, throttle, brake }`, so the player physics and `updateOffTrack` apply unchanged. The AI never reimplements the off-track rule. `slot` is the grid slot (0 is pole). `skill` scales both the target speed and the throttle: `target = min(maxSpeed * skill, corner cap * skill)`.
+`createAiCar` builds on `createPlayerCar` and drives it with a synthetic input `{ steer, throttle, brake }`, so the player physics and `updateOffTrack` apply unchanged. The AI never reimplements the off-track rule. `slot` is the grid slot (0 is pole).
 
-Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each segment ahead, the speed at which the car must be to hit that cap after braking at `brakeDecel` is `sqrt(cap^2 + 2 * brakeDecel * distance)`. The target speed is the minimum of those and the skill cap. Throttle full below the target, coast within `throttleBand`, brake above it. Overtaking: if a car ahead is closer than `overtakeGapM` in z and within `carWidth * 2` in x, shift the target x by `overtakeShift` toward the side with more room, at no more than `shiftRate` half-widths per second, and return to the line when clear. Clamp the target x to `[-0.85, 0.85]` so the AI stays on the road.
+**Same car, skill in the driving (T-316).** Each AI car owns a `createAero()` and a `createBattery()`, exposed as `car.aero` and `car.battery`, and passes `combineMods(aero.modifiers(), battery.modifiers())` to the car update, exactly as `main.js` does for the player. Top speed and throttle are the car's: no skill scaling. `skill` is a pace factor (1 is the reference driver; lap time is close to `referenceLapS / skill`), and it shows in two places from `skillPace(skill)`:
+- corner speed: `corner = 1 + cornerSkillGain * (skill - 1)`, and each cap is `pace.corner[i] * corner`;
+- braking point: the AI plans with `share = clamp(brakeShare + brakeShareGain * (skill - 1), brakeShareMin, 1)` of the real full-brake decel (`car.brake` curve with `brakeLowFactor`, plus drag).
+
+Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` plus a feed-forward against centrifugal drift (scaled by the aero mods), clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each capped segment ahead, `brakeFromSpeed(cap * corner, distance, share)` is the highest speed from which the car can still brake to the cap. The target is the minimum of those (Infinity on a clear straight). Throttle 1 below the target, coast within `throttleBand` above it, then brake rising to 1 over `brakeBand`.
+
+Aero: the AI asks to open whenever the segment is an aero zone and it is not braking; the shared auto-close on brake applies. Battery: harvest under braking as the player does. Boost while on throttle when either the car ahead (nearest by z, any lane) is within `battery.overtakeGapS` (gap = dz / max(speed, gapMinSpeed)) and no corner cap is within `boostAttackM`, or charge is at least `boostCharge` and no corner cap is within `boostStraightM`. The gap is passed to the battery, so the overtake bonus applies.
+
+Overtaking: if a car ahead is closer than `overtakeGapM` in z and within `carWidth * 2` in x, shift the target x by `overtakeShift` toward the side with more room, at no more than `shiftRate` half-widths per second, and return to the line when clear. Clamp the target x to `[-0.85, 0.85]` so the AI stays on the road.
 
 ## game/race.js (T-305)
 
@@ -579,14 +592,14 @@ input: { // extends the existing keys
   },
 },
 session: {
-  referenceLapS: 74, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
+  referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
   runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
 },
 finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
 settings: {
   storageKey: 'lights-out.settings.v1',
   laps: { min: 1, max: 5, default: 3 },
-  difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
+  difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
 },
 screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
 ```
