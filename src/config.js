@@ -158,4 +158,18 @@ export const CONFIG = {
     difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
   },
   screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
+
+  // Start-lights sound (T-309). Web Audio synth, no files. Peak gain is volume.
+  audio: {
+    volume: 0.25, muted: false,
+    attackSeconds: 0.005, // envelope attack for every cue
+    beepHz: 880, beepSeconds: 0.12, // one per light coming on (square wave)
+    goHz: 440, goSeconds: 0.5, // lights out (sine, lower and longer than a beep)
+    jumpHz: 110, jumpSeconds: 0.35, // jump start buzz (sawtooth)
+    // Collision cues (T-309). Filtered noise bursts. Gains multiply volume.
+    bumpSeconds: 0.1, bumpCutoffHz: 900, bumpGain: 0.6, // car-to-car thud
+    spinSeconds: 0.5, spinCutoffHz: 400, spinGain: 1, // heavier crunch when a car spins
+    propSeconds: 0.08, propCutoffHz: 2500, propGain: 0.7, // sharp knock on a prop hit
+    impactMinGapSeconds: 0.12, // min gap per cue kind, so repeated contact does not spam
+  },
 };
