@@ -20,7 +20,7 @@ export function drawLights(ctx, viewport, theme, startState, config = CONFIG.lig
     const cx = px + config.panelPad + config.radius + i * (d + config.gap);
     ctx.beginPath();
     ctx.arc(cx, config.y, config.radius, 0, Math.PI * 2);
-    ctx.fillStyle = i < on ? h.danger : 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = i < on ? h.danger : h.lightOff;
     ctx.fill();
     ctx.strokeStyle = h.panelEdge;
     ctx.stroke();

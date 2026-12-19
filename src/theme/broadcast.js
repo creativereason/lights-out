@@ -16,5 +16,9 @@ export const BROADCAST = {
     panel: 'rgba(13, 17, 23, 0.78)', panelEdge: '#2A3340', text: '#E6EFF6', textDim: '#9AA8B6',
     accent: '#1FA39A', warn: '#E9803A', boost: '#E8B53A', danger: '#D94545', player: '#E8B53A',
     fontFamily: 'system-ui, sans-serif', numberFamily: 'ui-monospace, Menlo, Consolas, monospace',
+    // T-505: keys for colors that were hard-coded in hud and ui modules.
+    lightOff: 'rgba(255, 255, 255, 0.08)', // unlit start light
+    flagDark: '#0D1117', flagLight: '#FFFFFF', // chequered flag squares
+    fallbackTeam: '#9AA8B6', // team colour when a team has no livery (hud/format.js)
   },
 };
