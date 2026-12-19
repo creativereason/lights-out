@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../../src/config.js';
-import { createPlayerCar, spriteForSteer, countsAsLap } from '../../src/game/car.js';
+import { createPlayerCar, spriteForSteer, countsAsLap, combineMods, NO_MODS } from '../../src/game/car.js';
 
 const STEP = CONFIG.loop.step;
 const straight = { curve: 0 };
@@ -212,5 +212,41 @@ describe('hold off the road', () => {
     car.hold = 1;
     drive(car, idle, straight, Math.round(1 / STEP) + 2);
     expect(car.hold).toBe(0);
+  });
+});
+
+describe('car modifiers', () => {
+  it('maxSpeedScale lets the car pass maxSpeed', () => {
+    const car = createPlayerCar();
+    for (let i = 0; i < 60 * 40; i++) car.update(1 / 60, { throttle: 1 }, { curve: 0 }, { ...NO_MODS, maxSpeedScale: 1.1 });
+    expect(car.speed).toBeGreaterThan(CONFIG.car.maxSpeed);
+    expect(car.speed).toBeCloseTo(CONFIG.car.maxSpeed * 1.1, 5);
+  });
+  it('centrifugalScale 2 doubles the curve push', () => {
+    const a = createPlayerCar();
+    const b = createPlayerCar();
+    a.speed = b.speed = 50;
+    a.update(1 / 60, {}, { curve: 3 });
+    b.update(1 / 60, {}, { curve: 3 }, { ...NO_MODS, centrifugalScale: 2 });
+    expect(b.x).toBeCloseTo(a.x * 2, 9);
+  });
+  it('accelScale and steerScale apply', () => {
+    const a = createPlayerCar();
+    const b = createPlayerCar();
+    a.speed = b.speed = 20;
+    a.update(1 / 60, { throttle: 1, steer: 1 }, { curve: 0 });
+    b.update(1 / 60, { throttle: 1, steer: 1 }, { curve: 0 }, { ...NO_MODS, accelScale: 2, steerScale: 0.5 });
+    expect(b.speed - 20).toBeCloseTo((a.speed - 20) * 2, 9);
+    expect(b.x).toBeCloseTo(a.x * 0.5, 4);
+  });
+  it('combineMods multiplies and skips undefined', () => {
+    const m = combineMods({ ...NO_MODS, accelScale: 2 }, undefined, { ...NO_MODS, accelScale: 1.5, steerScale: 0.5 });
+    expect(m).toEqual({ accelScale: 3, maxSpeedScale: 1, centrifugalScale: 1, steerScale: 0.5 });
+    expect(combineMods()).toEqual(NO_MODS);
+  });
+  it('spriteForSteer shows rear-open when straight', () => {
+    expect(spriteForSteer(0, true)).toEqual({ name: 'car/rear-open', flip: false });
+    expect(spriteForSteer(0.9, true)).toEqual({ name: 'car/rear-turn-right', flip: false });
+    expect(spriteForSteer(-0.9, true)).toEqual({ name: 'car/rear-turn-right', flip: true });
   });
 });
