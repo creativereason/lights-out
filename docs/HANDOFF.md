@@ -19,8 +19,10 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-301 props, T-302 AI, T-304 start, T-305 race merged. 90+ tests. T-301 and T-305 subagents returned empty reports; the orchestrator reviewed their commits directly.
 - For T-306: pass the opponent index (0 to 4) to `createAiCar`, not the grid slot. Prop sizes are unchecked in a browser.
 
+- T-303 collisions merged. 119 tests.
+
 **In progress**
-- T-303 collisions (Sonnet). Then T-306 integration.
+- T-306 M3 integration (Sonnet). v1 contracts and briefs for M4, M5, M7 (Sonnet, docs only).
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
