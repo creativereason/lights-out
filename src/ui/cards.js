@@ -1,30 +1,22 @@
 // Starting grid and results cards (T-503).
 // Row builders are pure and tested. Drawing takes a ctx and is checked by eye.
 import { CONFIG } from '../config.js';
+import { formatTime, formatGap, shortName } from '../hud/format.js';
 
 // Layout tuning for the cards lives in CONFIG.cards (T-505). Ratios are fractions of the viewport.
 const LAYOUT = CONFIG.cards;
 
-// Format seconds as m:ss.mmm. Null gives the placeholder. Mirrors hud/format.js formatTime.
+// Null gives the placeholder from CONFIG.cards.
 function formatTimeLocal(seconds) {
-  if (seconds == null) return LAYOUT.noTimeText;
-  const ms = Math.round(seconds * 1000);
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  const r = ms % 1000;
-  return `${m}:${String(s).padStart(2, '0')}.${String(r).padStart(3, '0')}`;
+  return seconds == null ? LAYOUT.noTimeText : formatTime(seconds);
 }
 
-// Gap in seconds as '+3.214'. Null gives ''. Mirrors hud/format.js formatGap.
 function formatGapLocal(seconds) {
-  if (seconds == null) return '';
-  return `+${seconds.toFixed(3)}`;
+  return formatGap(seconds ?? null);
 }
 
-// Three-letter code from a display name. Mirrors hud/format.js shortName.
 function codeFromName(name) {
-  const letters = String(name ?? '').replace(/[^A-Za-z]/g, '');
-  return letters.slice(0, 3).toUpperCase();
+  return shortName(name, 3);
 }
 
 // GridRow[] -> [{ slot, text, code, color, isPlayer, timeText }]
