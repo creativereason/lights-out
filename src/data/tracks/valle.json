@@ -982,5 +982,35 @@
       0.2,
       0.5
     ]
-  }
+  },
+  "runoff": [
+    {
+      "section": "T1",
+      "side": "right",
+      "surface": "gravel",
+      "before_m": 120,
+      "after_m": 40
+    },
+    {
+      "section": "T4",
+      "side": "right",
+      "surface": "gravel",
+      "before_m": 100,
+      "after_m": 40
+    },
+    {
+      "section": "T7",
+      "side": "right",
+      "surface": "gravel",
+      "before_m": 150,
+      "after_m": 50
+    },
+    {
+      "section": "T11",
+      "side": "right",
+      "surface": "gravel",
+      "before_m": 100,
+      "after_m": 40
+    }
+  ]
 }

@@ -24,7 +24,7 @@ export const CONFIG = {
     hazeAbove: 40, // px of haze band above the horizon, fading to sky
     hazeBelow: 24, // px of haze band below the horizon, fading over the ground
     hazeAlpha: 0.6, // haze opacity at the horizon line
-    runoffDrawWidth: 2.2, // half-widths from the centre line to the outer edge of a gravel or asphalt run-off band
+    runoffDrawWidth: 2.5, // matches CONFIG.car.wallEdge // half-widths from the centre line to the outer edge of a gravel or asphalt run-off band
   },
 
   // Keyboard steering ramp (T-102).

@@ -75,13 +75,15 @@ export function buildSegments(track, config = CONFIG.road) {
 function applyRunoff(segments, track, sections, segLen) {
   if (!Array.isArray(track.runoff)) return;
   const lap = track.length_m;
+  const SURFACES = new Set(['grass', 'gravel', 'asphalt']);
   for (const r of track.runoff) {
+    const surface = SURFACES.has(r.surface) ? r.surface : 'grass'; // unknown names behave as grass
     const sec = sections.find((s) => s.id === r.section);
     if (!sec || (r.side !== 'left' && r.side !== 'right')) continue;
     const from = sec.start_m - (r.before_m ?? 0);
     const to = sec.start_m + sec.length_m + (r.after_m ?? 0);
     if (to - from >= lap) {
-      for (const seg of segments) seg.runoff[r.side] = r.surface;
+      for (const seg of segments) seg.runoff[r.side] = surface;
       continue;
     }
     for (const seg of segments) {
@@ -90,7 +92,7 @@ function applyRunoff(segments, track, sections, segLen) {
       for (const shift of [-lap, 0, lap]) {
         const m = mid + shift;
         if (m >= from && m < to) {
-          seg.runoff[r.side] = r.surface;
+          seg.runoff[r.side] = surface;
           break;
         }
       }

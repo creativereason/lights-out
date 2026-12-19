@@ -288,7 +288,7 @@ An optional track-level `runoff` list sets the surface beside the road (T-315), 
 "runoff": [{ "section": "T1", "side": "right", "surface": "gravel", "before_m": 120, "after_m": 40 }]
 ```
 
-`surface` is `gravel` or `asphalt` (anything else is grass). The range runs from `before_m` before the section start to `after_m` past its end and may wrap the start line. `buildSegments` sets `segment.runoff = { left, right }` on every segment (default `'grass'`). The outside of a left (`curve < 0`) corner is `'right'`. `renderRoad` paints non-grass run-off from the road edge out to `CONFIG.road.runoffDrawWidth`, using theme keys `gravel` and `runoff` ({ light, dark }).
+`surface` is `grass`, `gravel` or `asphalt`; `buildSegments` maps any other name to grass. The range runs from `before_m` before the section start to `after_m` past its end and may wrap the start line. `buildSegments` sets `segment.runoff = { left, right }` on every segment (default `'grass'`). The outside of a left (`curve < 0`) corner is `'right'`. `renderRoad` paints non-grass run-off from the road edge out to `CONFIG.road.runoffDrawWidth` (2.5, same as `CONFIG.car.wallEdge`), using theme keys `gravel` and `runoff` ({ light, dark }).
 
 ## v1 contracts (M4, M5, M7)
 
