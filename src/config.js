@@ -160,6 +160,7 @@ export const CONFIG = {
   },
   // T-505: meter draw multipliers moved from hud/meters.js.
   meters: {
+    showKeyHint: false, // the full hint line in main.js names these keys (T-404)
     pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12,
     labelRows: 2, // label row height, in labelSize units
     pillScale: 1.5, // aero pill height and horizontal padding, in labelSize units

@@ -129,6 +129,6 @@ export function drawMeters(ctx, viewport, theme, data, nowS = 0) {
   ctx.fillStyle = theme.hud.textDim;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(keyHint(data.device), layout.battery.x + layout.battery.w, viewport.height - config.pad);
+  if (config.showKeyHint) ctx.fillText(keyHint(data.device), layout.battery.x + layout.battery.w, viewport.height - config.pad);
   ctx.restore();
 }
