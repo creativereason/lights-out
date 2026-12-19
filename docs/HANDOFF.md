@@ -2,6 +2,22 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · v1 complete and live
+
+**Done**
+- v1 is live at https://creativereason.github.io/lights-out/. Every push to `main` redeploys through `.github/workflows/deploy.yml`.
+- Scope shipped: M1 drivable road, M3 race (lights, props, AI, collisions, results), M4 F1 layer (aero, battery, meters), input polish (gamepad, controls screen), M5 weekend (qualifying, grid, broadcast tower, lower thirds, finish sequence, results), M7 (title, settings, perf pass, deploy). Plus playtest items: grandstands as side-on walls (T-308), start and collision sounds (T-309), braking feel (T-310), full control hints.
+- 297 tests. Work done by Haiku and Sonnet subagents in parallel worktrees; Opus planned, reviewed and merged.
+
+**Owed by Brian**
+- A hand-driven weekend. Nothing has been driven by a person since T-108. Feel values to judge: `cameraHeight` 4, `centrifugal` 0.37, `steerRate` 0.7, braking (T-310), aero penalty in corners, battery refill rate (`harvestPerSecond` 0.25, maybe 0.15).
+- Try a real gamepad or wheel (T-201 is tested with fake pads only).
+
+**Open items for v1.1**
+- M6 depth: T-601 tyres and pit stop, T-602 engine and crowd sound, T-603 ghost, T-604 and T-605 second circuit.
+- First-sight sprite raster stalls (pre-warm sprites at load). Front-on props still step per 5 m segment; start gantry is a billboard. Parked cars overlap after the finish. No quit-to-title from pause. Impact volume does not scale with closing speed (needs a `closing` field in collisions events). Settings persistence across reload not checked in a browser.
+- Debug URL params for testing: `?skipq=1`, `?go=1`, `?ff=S`, `?qff=S`, `?z=M`, `?auto=1`, `?aero=1`, `?boost=1`, `?freeze=1`, `?stage=grid|flag|cut|parc|results`, `?title=1`, `?perf=1`.
+
 ## 2026-12-18 · claude/opus (orchestrator) · resumed; autonomous run to v1
 
 **Decision**
