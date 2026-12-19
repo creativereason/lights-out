@@ -55,7 +55,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-306 | in-progress | claude/sonnet, 2026-12-18 | Brief refreshed. Adds `src/input/gamepad.js`, `device` state and menu `pressed` actions. No `main.js` edit |
+| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-306 | done | claude/sonnet, 2026-12-18 | Reviewed by Opus. `device` switches to pad when one is connected; the pad then owns steer, throttle and brake. Deadzone rescaled; buttons held at connect are not presses. Menu actions from keys (Enter, Backspace, C, arrows) and pad. Not tried with a real pad or wheel |
 | T-202 | Controls screen showing the key map | S | S | contracts only | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-202.md`. Reviewed by Opus. `controlsRows`, `drawControlsScreen`. Not seen in a browser yet; T-701 checks it in game. A few layout literals are local constants |
 
 ## Phase 5: Weekend and style (M5)
