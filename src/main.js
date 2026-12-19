@@ -9,7 +9,12 @@ import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, render
 import { loadSprites, drawSprite, getSprite } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
-import { createPlayerCar, spriteForSteer } from './game/car.js';
+import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
+import { createAero } from './game/aero.js';
+import { createBattery } from './game/battery.js';
+import { drawMeters } from './hud/meters.js';
+import { createStartSound } from './audio/startSound.js';
+import { createImpactSound } from './audio/impactSound.js';
 import { createStart } from './game/start.js';
 import { placeProps, sideOnStrips } from './game/props.js';
 import { createAiCar, buildPaceMap } from './game/ai.js';
@@ -35,10 +40,19 @@ const opponents = teams.teams.filter((t) => t !== playerTeam);
 
 // Debug URL parameters: ?go=1 skips the start, ?ff=SECONDS fast-forwards with the player on
 // autopilot, ?freeze=1 pauses after that, ?z=METERS puts the player at that z, ?auto=1 keeps the autopilot on.
+// ?aero=1 holds the aero toggle on, ?boost=1 holds boost and throttle down (for screenshots).
 const params = new URLSearchParams(window.location.search);
 const debugAuto = params.has('ff') || params.get('auto') === '1';
 
+const dbgAero = params.get('aero') === '1';
+const dbgBoost = params.get('boost') === '1';
+
 const input = createInput(window);
+const aero = createAero();
+const battery = createBattery();
+const startSound = createStartSound();
+const impactSound = createImpactSound();
+let nowS = 0; // wall-clock seconds for meter flashing
 let car = debugAuto ? createAiCar(playerTeam, 0) : createPlayerCar();
 car.id = playerTeam.id;
 const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
@@ -130,18 +144,25 @@ function step(dt, ctrl, canDrive) {
     race.addPenalty(car.id, st.penalty);
   }
 
+  startSound.update(st);
+
   const segment = findSegment(segments, car.z);
   const driving = go && playerFinishedAt == null && canDrive;
+  const live = driving
+    ? { ...ctrl, throttle: dbgBoost ? 1 : ctrl.throttle, aero: ctrl.aero || dbgAero, boost: ctrl.boost || dbgBoost }
+    : { throttle: 0, brake: 0, steer: ctrl.steer, aero: false, boost: false };
+  const me = race.state().cars.find((c) => c.isPlayer);
+  aero.update(dt, { want: live.aero, inZone: segment.aeroZone, brake: live.brake });
+  battery.update(dt, { brake: live.brake, throttle: car.isAi ? (go ? 1 : 0) : live.throttle, speed: car.speed, boost: live.boost, gapAhead: me?.gapAhead ?? null });
   if (debugAuto || car.isAi) {
     const ctx2 = { pace, cars: allCars };
     if (go) car.update(dt, segments, ctx2);
   } else {
-    const live = driving ? ctrl : { throttle: 0, brake: 0, steer: ctrl.steer };
-    car.update(dt, live, segment);
+    car.update(dt, live, segment, combineMods(aero.modifiers(), battery.modifiers()));
   }
   if (go) for (const ai of aiCars) ai.update(dt, segments, { pace, cars: allCars });
 
-  resolveCollisions(allCars.filter((c) => !parked.has(c.id)), segments, dt);
+  impactSound.play(resolveCollisions(allCars.filter((c) => !parked.has(c.id)), segments, dt));
   for (const c of allCars) c.z = wrapLap(c.z);
 
   const positions = {};
@@ -162,6 +183,8 @@ function update(dt) {
 }
 
 window.addEventListener('keydown', (e) => {
+  startSound.unlock();
+  impactSound.unlock();
   if (e.code === 'KeyR' && resultsShown) window.location.reload();
 });
 
@@ -194,6 +217,15 @@ function drawLights() {
   }
 }
 
+// The one place the full controls are listed. The meter hint under the meters repeats the aero and boost keys.
+function controlsHint() {
+  if (input.state.device === 'pad') {
+    const l = CONFIG.input.pad.labels;
+    return `${l.throttle} throttle · ${l.brake} brake · ${l.steer} steer · ${l.aero} aero · ${l.boost} boost · ${l.pause} pause`;
+  }
+  return '↑/W throttle · ↓/S brake · ←→ steer · Space aero · Shift boost · Esc pause';
+}
+
 function drawHud() {
   const { pad, fontSize, lineHeight, fontFamily, tableLineHeight } = CONFIG.hud;
   ctx.font = `${fontSize}px ${fontFamily}`;
@@ -205,7 +237,7 @@ function drawHud() {
     `P${me.position}/${rs.cars.length}   Lap ${me.lap}/${rs.laps}`,
     `${kmh} km/h   Gap ${gap}`,
     `Last ${formatTime(me.lastLap)}   Best ${formatTime(me.bestLap)}`,
-    paused ? 'Paused  Esc or P to resume' : 'Arrows or WASD drive  Esc or P pauses',
+    paused ? 'Paused  Esc or P to resume' : controlsHint(),
   ];
   drawText(lines, pad, pad, lineHeight);
 
@@ -387,7 +419,7 @@ function drawScene(projected) {
       const spot = projectAhead(segments, camera, viewport, CONFIG.car.cameraLead);
       if (!spot) continue;
       if (car.spin > 0 && Math.floor(car.spin * 10) % 2 === 0) continue;
-      const frame = spriteForSteer(car.steer);
+      const frame = spriteForSteer(car.steer, aero.state().open);
       drawCarSprite(frame.name, spot, playerTeam.color, frame.flip);
     }
   }
@@ -412,6 +444,8 @@ function render() {
   drawScene(projected);
   drawLights();
   drawHud();
+  nowS = performance.now() / 1000;
+  drawMeters(ctx, viewport, BROADCAST, { aero: aero.state(), battery: battery.state(), device: input.state.device ?? 'keyboard' }, nowS);
 }
 
 function applyDebug() {
