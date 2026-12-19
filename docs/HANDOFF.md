@@ -13,8 +13,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-110 provisional pass: `cameraHeight` 4, `cameraLead` 7.5, `centrifugal` 0.37. Hold rule: full steer holds while `|curve| * centrifugal * speed / maxSpeed <= steerRate`. Tightest margin T5 at 1.17. Brian has not driven it.
 - Headless Chrome screenshots need `--timeout=6000`; with `--virtual-time-budget` sprites never load.
 
-**In progress**
-- M3 contracts and briefs (Sonnet, docs only).
+- M3 contracts and briefs (Sonnet): contracts for `game/start.js`, `game/props.js`, `game/ai.js`, `game/race.js`, `game/collisions.js` in `docs/ARCHITECTURE.md`; briefs T-301 to T-306. AI cars wrap `createPlayerCar` with synthetic input, so `updateOffTrack` stays the one off-track rule. Spin-out reuses `car.hold`. Only T-306 edits `main.js`.
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 

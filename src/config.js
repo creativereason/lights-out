@@ -79,4 +79,45 @@ export const CONFIG = {
     color: '#E6EFF6',
     shadow: '#0D1117',
   },
+
+  // Lights-out start (T-304).
+  start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0.1, jumpPenaltyS: 5 },
+
+  // Trackside props (T-301).
+  props: {
+    seed: 1301, minOffset: 1.3, margin: 0.15,
+    // heightM and widthM are world meters. hitWidth is in road half-widths, 0 means no hit box.
+    sprites: {
+      'trackside/start-gantry': { heightM: 9, widthM: 25, hitWidth: 0 },
+      'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0 },
+      'trackside/board-50': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+      'trackside/board-100': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+      'trackside/board-150': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+      'trackside/tyre-wall': { heightM: 1.4, widthM: 7, hitWidth: 0.5 },
+      'trackside/marshal-post': { heightM: 4, widthM: 5, hitWidth: 0.3 },
+      'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0 },
+      'trackside/cypress': { heightM: 12, widthM: 4, hitWidth: 0.15 },
+      'trackside/umbrella-pine': { heightM: 8, widthM: 5, hitWidth: 0.2 },
+    },
+  },
+
+  // Opponent driving (T-302).
+  ai: {
+    skills: [0.97, 0.95, 0.93, 0.91, 0.89], // pace factor per opponent, by opponent index
+    lookAheadM: 150, brakeDecel: 28, // m/s^2 the AI plans to brake with (below car.brake)
+    lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
+    steerGain: 2.5, throttleBand: 3, // steer per half-width of error; m/s over target before braking
+    overtakeGapM: 18, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+  },
+
+  // Car and prop collisions (T-303).
+  collisions: {
+    carLength: 5, carWidth: 0.3, // meters along z, half-widths across x
+    bumpPush: 0.15, rearSpeedFactor: 0.9, // x push per bump, rear car speed cap as a share of front speed
+    spinClosingSpeed: 20, spinHold: 2.5, spinSpeedFactor: 0.2, // m/s, seconds, speed share kept on spin
+    propSlowFactor: 0.3, propSpinSpeed: 35, propHitCooldown: 1, // speed share kept, m/s, seconds
+  },
+
+  // Race session (T-305).
+  race: { laps: 3, playerSlot: 3, gridFirstM: 10, gridGapM: 8, gridLateral: 0.35, intervalMinSpeed: 10 },
 };

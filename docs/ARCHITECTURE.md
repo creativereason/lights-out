@@ -137,6 +137,131 @@ export function startLoop({ update, render }, config = CONFIG.loop) // returns {
 
 Fixed-step accumulator: `update(dt)` runs at 60 Hz regardless of frame rate, `render(alpha)` runs once per animation frame.
 
+## M3 config blocks
+
+New blocks in `src/config.js`. Each pure-module task adds its own block, nothing else. Names are fixed, values are starting points.
+
+```js
+start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0.1, jumpPenaltyS: 5 },
+props: {
+  seed: 1301, minOffset: 1.3, margin: 0.15,
+  // heightM and widthM are world meters. hitWidth is in road half-widths, 0 means no hit box.
+  sprites: {
+    'trackside/start-gantry': { heightM: 9, widthM: 25, hitWidth: 0 },
+    'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0 },
+    'trackside/board-50': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+    'trackside/board-100': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+    'trackside/board-150': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
+    'trackside/tyre-wall': { heightM: 1.4, widthM: 7, hitWidth: 0.5 },
+    'trackside/marshal-post': { heightM: 4, widthM: 5, hitWidth: 0.3 },
+    'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0 },
+    'trackside/cypress': { heightM: 12, widthM: 4, hitWidth: 0.15 },
+    'trackside/umbrella-pine': { heightM: 8, widthM: 5, hitWidth: 0.2 },
+  },
+},
+ai: {
+  skills: [0.97, 0.95, 0.93, 0.91, 0.89], // pace factor per opponent, by opponent index
+  lookAheadM: 150, brakeDecel: 28, // m/s^2 the AI plans to brake with (below car.brake)
+  lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
+  steerGain: 2.5, throttleBand: 3, // steer per half-width of error; m/s over target before braking
+  overtakeGapM: 18, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+},
+collisions: {
+  carLength: 5, carWidth: 0.3, // meters along z, half-widths across x
+  bumpPush: 0.15, rearSpeedFactor: 0.9, // x push per bump, rear car speed cap as a share of front speed
+  spinClosingSpeed: 20, spinHold: 2.5, spinSpeedFactor: 0.2, // m/s, seconds, speed share kept on spin
+  propSlowFactor: 0.3, propSpinSpeed: 35, propHitCooldown: 1, // speed share kept, m/s, seconds
+},
+race: { laps: 3, playerSlot: 3, gridFirstM: 10, gridGapM: 8, gridLateral: 0.35, intervalMinSpeed: 10 },
+```
+
+## game/start.js (T-304)
+
+```js
+export function createStart(config = CONFIG.start, rng = Math.random) // returns Start
+// Start: {
+//   update(dt, throttle)   advance the sequence; call once per fixed step
+//   state()                { phase, lightsOn, holdLeft, jumpStart, reaction, penalty }
+//   reset()                back to phase 'idle'
+// }
+```
+
+Phases: `'idle'` (grid, nothing lit, waits for the first `update`), `'lights'` (one more light each `lightInterval` seconds, up to `lights`), `'hold'` (all lit, waits a random time in `[holdMin, holdMax]` drawn once from `rng`), `'go'` (lights out). `lightsOn` is `0..lights`. In `'go'`, `reaction` is the seconds from lights out to the first step with `throttle >= jumpThrottle`, or `null` until then. If `throttle >= jumpThrottle` on any step before `'go'`, `jumpStart` becomes true for good, `penalty` becomes `jumpPenaltyS`, and the sequence still finishes. `penalty` is 0 otherwise. Pure logic: no DOM, no timers, no `Math.random` except as the default `rng`.
+
+## game/props.js (T-301)
+
+```js
+export function placeProps(segments, track, config = CONFIG.props) // returns number of sprite entries placed
+// Fills segment.sprites. Segment entry: { name, offset, hitWidth, heightM, widthM, scale, flip }
+```
+
+Reads `track.props` from `valle.json`. Each prop has `sprite`, `at_m`, `side` (`left`, `right`, `both`, `over`), `offset`, optional `repeat: { every_m, count }` and `scale_jitter: [min, max]`. Each placement goes on the segment at `at_m` (wrapped into the lap, found with `findSegment`).
+
+- `offset` is signed in road half-widths: negative left, positive right. `both` makes one entry per side. `over` makes one entry at `0` with `hitWidth` 0.
+- The stored `|offset|` is at least `max(json offset, minOffset, 1 + kerbWidthRatio + widthM / 2 / roadHalfWidth + margin)`, so no sprite overlaps the kerb. Gantries (`over`) skip this rule.
+- `hitWidth`, `heightM` and `widthM` come from `config.sprites[name]`. `scale` is 1, or a value in `scale_jitter` drawn from a seeded generator (`config.seed`) so the layout is the same every run. `flip` is true for left-side sprites that need mirroring.
+- An unknown sprite name is skipped with a `console.warn`.
+
+Drawing (T-306): for each `Projected` `p` from `renderRoad`, far to near, draw every entry in `p.segment.sprites` with `drawSprite` at `x = p.screenX + offset * p.screenW`, `y = p.screenY`, `height = heightM * scale * p.scale * viewport.width / 2`. Clip each draw to `y < p.clipY` (`ctx.save(); ctx.beginPath(); ctx.rect(0, 0, viewport.width, p.clipY); ctx.clip(); ... ctx.restore()`) so props behind a crest peek over it. Skip entries when `height` is below 2 px.
+
+## game/ai.js (T-302)
+
+```js
+export function buildPaceMap(track, segments, config = CONFIG.ai) // returns PaceMap
+// PaceMap: { corner: number[], line: number[] }, one value per segment.
+//   corner[i]  speed cap in m/s from the section's apex_kmh / 3.6, or Infinity on straights
+//   line[i]    racing-line x in half-widths: 0 on straights, toward the inside of the corner
+//              (negative for left corners) by up to config.lineInset, blended over config.lineBlendM
+
+export function createAiCar(team, gridSlot, config = CONFIG.ai) // returns AiCar
+// AiCar is a Car (same shape and physics as createPlayerCar) plus:
+//   { id, team, name, slot, skill, isAi: true, update(dt, segments, ctx) }
+// ctx: { pace: PaceMap, cars: Car[] }   cars lists every other car, player included
+
+export function gridSlotToSkill(index, config = CONFIG.ai) // config.skills[index], clamped to the list
+```
+
+`createAiCar` builds on `createPlayerCar` and drives it with a synthetic input `{ steer, throttle, brake }`, so the player physics and `updateOffTrack` apply unchanged. The AI never reimplements the off-track rule. `slot` is the grid slot (0 is pole). `skill` scales both the target speed and the throttle: `target = min(maxSpeed * skill, corner cap * skill)`.
+
+Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each segment ahead, the speed at which the car must be to hit that cap after braking at `brakeDecel` is `sqrt(cap^2 + 2 * brakeDecel * distance)`. The target speed is the minimum of those and the skill cap. Throttle full below the target, coast within `throttleBand`, brake above it. Overtaking: if a car ahead is closer than `overtakeGapM` in z and within `carWidth * 2` in x, shift the target x by `overtakeShift` toward the side with more room, at no more than `shiftRate` half-widths per second, and return to the line when clear. Clamp the target x to `[-0.85, 0.85]` so the AI stays on the road.
+
+## game/race.js (T-305)
+
+```js
+export function gridPosition(slot, lapLength, config = CONFIG.race) // { z, x }
+// z = lapLength - gridFirstM - slot * gridGapM, x = -gridLateral for even slots, +gridLateral for odd
+
+export function createRace(entries, lapLength, config = CONFIG.race) // returns Race
+// entries: [{ id, name, team, isPlayer }]
+// Race: {
+//   start()                      lights out: the clock runs
+//   update(dt, positions)        positions: { [id]: { z, speed } }, once per fixed step
+//   addPenalty(id, seconds)
+//   state()                      { phase: 'grid' | 'racing' | 'over', time, laps, cars: RaceCar[] }  cars sorted by position
+//   results()                    ResultRow[], classified order
+// }
+// RaceCar: { id, name, team, isPlayer, position, distance, lap, lapTime, lastLap, bestLap,
+//            gapAhead, gapLeader, finished, finishTime, penalty }
+// ResultRow: { position, id, name, team, isPlayer, laps, totalTime, bestLap, penalty, finished }
+```
+
+`distance` is continuous meters. It starts at `z - lapLength` for grid cars (they sit behind the line) and accumulates the wrapped step delta of `z`, so a lap wrap adds forward distance and a reset adds backward distance. `lap` is `clamp(floor(distance / lapLength) + 1, 1, laps)`. A lap time is recorded each time `distance` crosses a multiple of `lapLength` going forward past its previous maximum. A reset that moves a car back and forward again does not record a second time for the same line. `gapAhead` and `gapLeader` are seconds: distance to the car ahead (or leader) divided by `max(speed, intervalMinSpeed)`, `null` for the leader. A car finishes when `distance >= laps * lapLength`. `finishTime` is interpolated inside the step. `phase` becomes `'over'` when the player finishes. `results()` ranks finished cars by `finishTime + penalty`, then unfinished cars by distance. Pure: no DOM, no `performance.now`.
+
+## game/collisions.js (T-303)
+
+```js
+export function carsOverlap(a, b, lapLength, config = CONFIG.collisions) // boolean, wraps z
+export function startSpin(car, config = CONFIG.collisions) // sets car.spin and car.hold
+export function resolveCollisions(cars, segments, dt, config = CONFIG.collisions) // returns CollisionEvent[]
+// CollisionEvent: { type: 'car' | 'prop', car: Car, other?: Car, sprite?: object, spun: boolean }
+```
+
+All cars share one list. A car box is `carLength` meters along `z` and `carWidth` half-widths across `x`, centred on `(z, x)`. Two boxes overlap when `|dz| < carLength` (wrapped) and `|dx| < carWidth`. On overlap, the rear car (smaller z along the lap) has its `z` set to `front.z - carLength`, its speed capped at `front.speed * rearSpeedFactor`, and both cars push apart by `bumpPush` in `x`. If the closing speed exceeds `spinClosingSpeed`, the rear car spins.
+
+Props: for each car, check `segment.sprites` of the segment under it and the next one. A sprite with `hitWidth > 0` hits when `|car.x - offset| < hitWidth / 2 + carWidth / 2`. A hit multiplies speed by `propSlowFactor`. Above `propSpinSpeed` it also spins. The car stores `car.lastProp` and `car.propCooldown` (seconds) so one prop hits once per `propHitCooldown`.
+
+`startSpin` sets `car.spin = spinHold`, `car.speed *= spinSpeedFactor`, and `car.hold = max(car.hold, spinHold)`. The existing hold rule in `car.js` keeps the car stopped and ignoring throttle. `resolveCollisions` counts `car.spin` down by `dt` each step. Off-road slowdown and reset stay in `updateOffTrack`; collisions never reimplement them. Spin has no new physics in `car.js`.
+
 ## Track data
 
 `src/data/tracks/valle.json` holds 22 sections (11 straights, 11 corners) totaling 4,200 m, plus sectors, aero zones, a first pass at prop placement, and backdrop layer names. Each section has `length_m`, `curve`, `elev_start_m`, `elev_end_m`, and for corners `dir`, `angle_deg`, `radius_m`, `apex_kmh`. The geometry was generated from real angles and radii, so the lap closes.
