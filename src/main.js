@@ -7,7 +7,7 @@ import teams from './data/teams.json';
 import { createInput } from './input/input.js';
 import { startLoop } from './engine/loop.js';
 import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, renderHaze, horizonY } from './engine/road.js';
-import { loadSprites, drawSprite, getSprite } from './engine/sprites.js';
+import { loadSprites, drawSprite, getSprite, spriteCacheSize } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
@@ -451,6 +451,7 @@ function controlsHint() {
   return '↑/W throttle · ↓/S brake · ←→ steer · Space aero · Shift boost · Esc pause';
 }
 
+const hintWidths = new Map(); // measureText is slow-ish; the hint strings repeat every frame
 function drawHintLine(text) {
   const w = CONFIG.weekend;
   ctx.save();
@@ -458,7 +459,11 @@ function drawHintLine(text) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const base = viewport.height - w.hintBottom;
-  const tw = ctx.measureText(text).width;
+  let tw = hintWidths.get(text);
+  if (tw === undefined) {
+    tw = ctx.measureText(text).width;
+    hintWidths.set(text, tw);
+  }
   ctx.fillStyle = BROADCAST.hud.panel;
   ctx.fillRect(w.hintLeft - w.hintPadX, base - w.hintSize - w.hintPadY, tw + w.hintPadX * 2, w.hintSize + w.hintPadY * 2 + 2);
   ctx.fillStyle = BROADCAST.hud.text;
@@ -602,11 +607,15 @@ function drawSideOn(s, d, byIndex) {
   }
 }
 
+const sceneByIndex = new Map(); // reused each frame to avoid allocating a Map and array per frame
+const sceneItems = [];
 function drawScene(projected) {
-  const byIndex = new Map();
+  const byIndex = sceneByIndex;
+  byIndex.clear();
   for (const p of projected) byIndex.set(p.segment.index, p);
 
-  const items = [];
+  const items = sceneItems;
+  items.length = 0;
   const camZ = camera.z;
   const depthOf = (z) => (((z - camZ) % lapLength) + lapLength) % lapLength;
 
@@ -703,7 +712,54 @@ function drawOverlay() {
   }
 }
 
+// ?perf=1 overlay: frame interval and render() CPU time over a rolling window, plus sprite cache size.
+const perfOn = params.get('perf') === '1';
+const perfFrames = [];
+const perfCpu = [];
+let perfLast = 0;
+function perfRecord(cpuMs) {
+  const now = performance.now();
+  if (perfLast) perfFrames.push(now - perfLast);
+  perfLast = now;
+  perfCpu.push(cpuMs);
+  if (perfFrames.length > CONFIG.perf.window) perfFrames.shift();
+  if (perfCpu.length > CONFIG.perf.window) perfCpu.shift();
+}
+function perfStats(list) {
+  if (!list.length) return { avg: 0, p95: 0 };
+  const sorted = [...list].sort((a, b) => a - b);
+  return { avg: list.reduce((a, b) => a + b, 0) / list.length, p95: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] };
+}
+function drawPerf() {
+  const c = CONFIG.perf;
+  const f = perfStats(perfFrames);
+  const r = perfStats(perfCpu);
+  const lines = [
+    `frame ${f.avg.toFixed(1)} ms  p95 ${f.p95.toFixed(1)} ms`,
+    `render ${r.avg.toFixed(2)} ms  p95 ${r.p95.toFixed(2)} ms`,
+    `sprite cache ${spriteCacheSize()}`,
+  ];
+  ctx.save();
+  ctx.font = `${c.fontSize}px monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = c.bg;
+  ctx.fillRect(c.x, c.y, c.width, lines.length * c.lineHeight + 6);
+  ctx.fillStyle = c.color;
+  lines.forEach((l, i) => ctx.fillText(l, c.x + 4, c.y + 3 + i * c.lineHeight));
+  ctx.restore();
+  window.__perf = { frame: f, render: r, cache: spriteCacheSize() };
+}
+
 function render() {
+  if (!perfOn) return renderFrame();
+  const t0 = performance.now();
+  renderFrame();
+  perfRecord(performance.now() - t0);
+  drawPerf();
+}
+
+function renderFrame() {
   if (!spritesReady) {
     ctx.fillStyle = CONFIG.hud.shadow;
     ctx.fillRect(0, 0, viewport.width, viewport.height);

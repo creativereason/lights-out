@@ -113,6 +113,11 @@ function rasterize(svgText, width, height) {
   });
 }
 
+/** Number of cached rasters (for the ?perf=1 overlay). */
+export function spriteCacheSize() {
+  return cache.size;
+}
+
 /** Returns a cached canvas, or null while the raster is being made. */
 export function getSprite(name, { color, height }) {
   const bucket = bucketHeight(height);

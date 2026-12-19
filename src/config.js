@@ -81,6 +81,9 @@ export const CONFIG = {
     maxCacheEntries: 400,
   },
 
+  // ?perf=1 debug overlay (T-702).
+  perf: { window: 120, x: 8, y: 8, fontSize: 12, lineHeight: 15, color: '#9CFF9C', bg: 'rgba(0, 0, 0, 0.7)', width: 250 },
+
   // Backdrop art size (T-109). Draw scales this 1504 x 140 strip to the viewport width.
   backdrop: {
     artWidth: 1504,
