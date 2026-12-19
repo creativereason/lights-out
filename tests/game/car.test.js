@@ -37,7 +37,7 @@ describe('createPlayerCar', () => {
     const car = createPlayerCar();
     car.speed = 40;
     car.update(STEP, brake, straight);
-    expect(car.speed).toBeCloseTo(40 - CONFIG.car.brake * STEP, 8);
+    expect(car.speed).toBeLessThan(40 - CONFIG.car.brake * 0.6 * STEP);
 
     drive(car, brake, straight, 120);
     expect(car.speed).toBe(0);
@@ -47,7 +47,40 @@ describe('createPlayerCar', () => {
     const car = createPlayerCar();
     car.speed = 20;
     car.update(STEP, idle, straight);
-    expect(car.speed).toBeCloseTo(20 - CONFIG.car.coastDecel * STEP, 8);
+    expect(car.speed).toBeLessThan(20 - CONFIG.car.coastDecel * STEP);
+  });
+
+  const decel = (v, input, mods) => {
+    const car = createPlayerCar();
+    car.speed = v;
+    car.update(STEP, input, straight, mods);
+    return (v - car.speed) / STEP;
+  };
+
+  it('lift-off decel is about 15 m/s^2 at 95 m/s and near coastDecel at 30 m/s', () => {
+    expect(decel(95, idle)).toBeGreaterThan(14);
+    expect(decel(95, idle)).toBeLessThan(16);
+    expect(decel(30, idle)).toBeGreaterThan(CONFIG.car.coastDecel);
+    expect(decel(30, idle)).toBeLessThan(CONFIG.car.coastDecel + 1.5);
+  });
+
+  it('brake is stronger at high speed than at low speed', () => {
+    const hi = decel(95, brake);
+    const lo = decel(30, brake);
+    expect(hi).toBeGreaterThan(lo);
+    expect(hi).toBeGreaterThanOrEqual(CONFIG.car.brake);
+    expect(lo).toBeGreaterThan(CONFIG.car.brake * CONFIG.car.brakeLowFactor);
+  });
+
+  it('reaches maxSpeed within 1 m/s on full throttle, and the aero-open top speed is higher', () => {
+    const a = createPlayerCar();
+    for (let i = 0; i < 60 * 40; i++) a.update(STEP, throttle, straight);
+    expect(a.speed).toBeGreaterThan(CONFIG.car.maxSpeed - 1);
+    const b = createPlayerCar();
+    const open = { ...NO_MODS, maxSpeedScale: 1.06 };
+    for (let i = 0; i < 60 * 40; i++) b.update(STEP, throttle, straight, open);
+    expect(b.speed).toBeGreaterThan(CONFIG.car.maxSpeed * 1.06 - 1);
+    expect(b.speed).toBeGreaterThan(a.speed + 4);
   });
 
   it('does not change x when steering at speed 0', () => {
@@ -236,7 +269,9 @@ describe('car modifiers', () => {
     a.speed = b.speed = 20;
     a.update(1 / 60, { throttle: 1, steer: 1 }, { curve: 0 });
     b.update(1 / 60, { throttle: 1, steer: 1 }, { curve: 0 }, { ...NO_MODS, accelScale: 2, steerScale: 0.5 });
-    expect(b.speed - 20).toBeCloseTo((a.speed - 20) * 2, 9);
+    // Drag is the same for both, so add it back before comparing the accel parts.
+    const dragStep = CONFIG.car.dragCoeff * 400 * CONFIG.car.throttleDragShare / 60;
+    expect(b.speed - 20 + dragStep).toBeCloseTo((a.speed - 20 + dragStep) * 2, 9);
     expect(b.x).toBeCloseTo(a.x * 0.5, 4);
   });
   it('combineMods multiplies and skips undefined', () => {
