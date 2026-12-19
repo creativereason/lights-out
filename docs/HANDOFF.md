@@ -32,7 +32,9 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - Merged: T-401 aero, T-308 grandstands (side-on walls), T-505 theme, T-309 sounds. 266 tests.
 - Merged: T-404 M4 integration and T-310 braking (lift-off 15 m/s² at top speed, brake 47). `meters.showKeyHint` false: the full hint line names every key. `session.referenceLapS` 72.5 after the drag change. 269 tests.
 - Merged: T-506 weekend: qualifying, grid card, race with tower and lower thirds, flag, side cut, parc fermé, results, Enter to race again. Debug `?skipq=1`, `?qff=`, `?stage=grid|flag|cut|parc|results`. Headless screenshots with sprites need the CDP script the T-506 agent wrote (scratchpad `cdp.mjs`, not committed).
-- Now running: T-701 title, settings and screen flow (Sonnet), with readability fixes for the speed readout and hint line. Next: T-702 perf, T-703 deploy.
+- Merged: T-701 title, settings (laps, difficulty, sound), controls and pause overlays, readable readout and hint panels.
+- Merged: T-703. GitHub Pages enabled (Source: GitHub Actions) by the orchestrator via the API. First deploy run passed test, build and deploy. Live at https://creativereason.github.io/lights-out/; page, bundle and sprites return 200. Every push to `main` redeploys.
+- Now running: T-702 performance pass (Sonnet). Its merge redeploys automatically.
 - Brian playtest feedback: grandstands look wrong when driving past (T-308, after T-307), and the start needs sound (T-309, Haiku, hooked in by T-404).
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
