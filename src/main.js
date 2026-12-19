@@ -8,7 +8,7 @@ import { createInput } from './input/input.js';
 import { createTouch, touchLayout, readTouch } from './input/touch.js';
 import { startLoop } from './engine/loop.js';
 import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, renderHaze, horizonY } from './engine/road.js';
-import { loadSprites, drawSprite, spriteCacheSize } from './engine/sprites.js';
+import { loadSprites, drawSprite, spriteCacheSize, prewarmPlan, createPrewarmer } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
@@ -36,7 +36,7 @@ import { createScreens } from './ui/screens.js';
 import { createMenu } from './ui/screens.js';
 import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
-import { drawTouchOverlay, drawBackButton, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
+import { drawTouchOverlay, drawBackButton, drawQuitButton, pauseQuitRect, touchHintAlpha, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
 import { COARSE_QUERY, PORTRAIT_QUERY, mediaMatches, pixelRatioFor } from './mobile.js';
 
@@ -164,8 +164,11 @@ function resetSession() {
   resultsRows = null;
 }
 
+let touchHintT = 0; // seconds of play since the session or race began; the touch hint fades with it (T-318)
+
 function beginQuali() {
   resetSession();
+  touchHintT = 0;
   car = makeCar();
   aiCars = [];
   allCars = [car];
@@ -243,6 +246,7 @@ function enterGrid() {
 
 function startRace() {
   if (!race) buildRace(gridSlots());
+  touchHintT = 0;
   screens.send('go');
 }
 
@@ -399,6 +403,20 @@ function closeSettings() {
   screens.send('back');
 }
 
+// Ends the session behind the pause overlay and shows the title with a fresh cruising car (T-318).
+function quitToTitle() {
+  if (!screens.send('quit')) return;
+  resetSession();
+  car = makeCar();
+  aiCars = [];
+  allCars = [car];
+  race = null;
+  quali = null;
+  ghostRecorder = null;
+  ghostPose = null;
+  car.z = wrapLap(camera.z + CONFIG.car.cameraLead);
+}
+
 function startFromTitle() {
   weekend.reset();
   screens.send('start');
@@ -453,6 +471,12 @@ function update(dt) {
   if (overlay === 'pause') {
     // Held upright: the rotate overlay covers the game, so nothing may resume behind it (T-206).
     if (portraitNow) return;
+    // Quit to title: Q, the pad's Back button, or a tap on the button (T-318).
+    const quitRect = pauseQuitRect(viewport);
+    if (input.pressed('quit') || (input.state.device === 'pad' && input.pressed('controls')) || taps.some((t) => pointInRect(quitRect, t.x, t.y))) {
+      quitToTitle();
+      return;
+    }
     // The touch that opened the pause overlay ends on the pause button; that release must not resume.
     const resumeTap = taps.some((t) => !pointInRect(touchZones.pause, t.x, t.y));
     if (resumeTap || input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
@@ -494,6 +518,7 @@ function update(dt) {
     screens.send('toTitle');
     return;
   }
+  if (screens.isPlaying()) touchHintT += dt;
   tick(dt, input.state, confirm);
 }
 
@@ -631,7 +656,16 @@ function drawBroadcastHud() {
   if (screenName() === 'quali') drawQualiBanner();
   const touchDevice = input.state.device === 'touch';
   if (screenName() === 'finish' || screenName() === 'results') drawHintLine(touchDevice ? CONFIG.weekend.hintTouchSkip : 'Enter to skip');
-  else drawHintLine(touchDevice ? controlsHint() : controlsHint() + ' · C controls');
+  else if (!touchDevice) drawHintLine(controlsHint() + ' · C controls');
+  else {
+    const a = touchHintAlpha(touchHintT);
+    if (a > 0) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      drawHintLine(controlsHint());
+      ctx.restore();
+    }
+  }
 }
 
 function lerp(a, b, t) {
@@ -769,7 +803,8 @@ function drawOverlay() {
   } else if (overlay === 'controls') {
     drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Controls', hint: input.state.device === 'touch' ? 'Tap to close' : 'C or Esc to close' });
   } else if (overlay === 'pause') {
-    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: input.state.device === 'touch' ? 'Tap to resume' : 'Esc or P to resume' });
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: input.state.device === 'touch' ? 'Tap to resume' : input.state.device === 'pad' ? `${CONFIG.input.pad.labels.pause} to resume · ${CONFIG.input.pad.labels.controls} quit to title` : 'Esc or P to resume · Q quit to title' });
+    if (input.state.device === 'touch') drawQuitButton(ctx, viewport, BROADCAST);
   }
 }
 
@@ -832,6 +867,7 @@ function renderFrame() {
     return;
   }
   nowS = performance.now() / 1000;
+  prewarmer?.step();
   const w = CONFIG.weekend;
   const fs = finish.state();
   if (screenName() === 'finish' && fs.phase === 'cut') {
@@ -917,8 +953,10 @@ function applyDebug() {
 }
 applyDebug();
 
+let prewarmer = null; // T-318: rasterizes the likely sprite sizes a few per frame once the SVGs are loaded
 loadSprites(SPRITES)
   .then(() => {
+    prewarmer = createPrewarmer(prewarmPlan(teams.teams.map((t) => t.color)), CONFIG.render.prewarm);
     spritesReady = true;
   })
   .catch((err) => {

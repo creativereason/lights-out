@@ -14,6 +14,14 @@ export function touchBackRect(viewport = CONFIG.render, config = CONFIG.screens)
   return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
 }
 
+// The pause overlay's "Quit to title" button, scaled like the back button (T-318).
+export function pauseQuitRect(viewport = CONFIG.render, config = CONFIG.screens) {
+  const sx = (viewport?.width ?? CONFIG.render.width) / CONFIG.render.width;
+  const sy = (viewport?.height ?? CONFIG.render.height) / CONFIG.render.height;
+  const r = config.pauseQuit;
+  return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
+}
+
 // The qualifying banner, also the touch skip target (T-208).
 export function qualiBannerRect(viewport = CONFIG.render, w = CONFIG.weekend) {
   return { x: (viewport.width - w.qualiBannerW) / 2, y: w.qualiBannerY, w: w.qualiBannerW, h: w.qualiBannerH };
@@ -94,4 +102,31 @@ export function drawBackButton(ctx, viewport, theme, config = CONFIG.input.touch
   ctx.textBaseline = 'middle';
   ctx.fillText(`‹  ${CONFIG.screens.touchBackText}`, r.x + r.w / 2, r.y + r.h / 2);
   ctx.restore();
+}
+
+// "Quit to title" button on the pause overlay, touch only (T-318).
+export function drawQuitButton(ctx, viewport, theme, config = CONFIG.input.touch) {
+  const hud = theme.hud;
+  const r = pauseQuitRect(viewport);
+  ctx.save();
+  ctx.fillStyle = hud.panel;
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, config.radius);
+  ctx.fill();
+  ctx.strokeStyle = hud.panelEdge;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = hud.text;
+  ctx.font = `700 ${config.labelSize + 2}px ${hud.fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(CONFIG.screens.pauseQuitText, r.x + r.w / 2, r.y + r.h / 2);
+  ctx.restore();
+}
+
+// Opacity of the touch hint line `elapsedS` seconds into a session: 1 for holdS, then a linear fade over fadeS (T-318).
+export function touchHintAlpha(elapsedS, holdS = CONFIG.weekend.touchHintHoldS, fadeS = CONFIG.weekend.touchHintFadeS) {
+  if (elapsedS <= holdS) return 1;
+  if (fadeS <= 0) return 0;
+  return Math.max(0, 1 - (elapsedS - holdS) / fadeS);
 }

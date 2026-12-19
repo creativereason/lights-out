@@ -16,11 +16,13 @@ const PAUSE_KEYS = ['Escape', 'KeyP'];
 const CONFIRM_KEYS = ['Enter'];
 const BACK_KEYS = ['Backspace'];
 const CONTROLS_KEYS = ['KeyC'];
+const QUIT_KEYS = ['KeyQ'];
 
 const MAPPED_KEYS = new Set([
   ...CONFIRM_KEYS,
   ...BACK_KEYS,
   ...CONTROLS_KEYS,
+  ...QUIT_KEYS,
   ...LEFT_KEYS,
   ...RIGHT_KEYS,
   ...THROTTLE_KEYS,
@@ -38,6 +40,7 @@ const PRESS_ACTIONS = {
   confirm: CONFIRM_KEYS,
   back: BACK_KEYS,
   controls: CONTROLS_KEYS,
+  quit: QUIT_KEYS,
   up: ['ArrowUp', 'KeyW'],
   down: ['ArrowDown', 'KeyS'],
   left: LEFT_KEYS,

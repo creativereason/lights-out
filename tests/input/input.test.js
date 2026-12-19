@@ -145,7 +145,7 @@ describe('createInput', () => {
     target.dispatchEvent(space);
     expect(space.defaultPrevented).toBe(true);
 
-    const other = key('keydown', 'KeyQ');
+    const other = key('keydown', 'KeyZ');
     target.dispatchEvent(other);
     expect(other.defaultPrevented).toBe(false);
   });
