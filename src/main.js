@@ -315,7 +315,7 @@ function stepQuali(dt, ctrl, confirm) {
   ghostPose = ghostLap && qs.phase === 'timed' ? ghostAt(ghostLap, qs.lapTime) : null;
   const result = quali.result();
   if (result) {
-    if (result.playerTime != null) saveIfBest(storage, valle.id, ghostRecorder.lap());
+    if (result.playerTime != null && !debugAuto) saveIfBest(storage, valle.id, ghostRecorder.lap()); // autopilot laps are not yours
     weekend.finishQualifying(result.playerTime, aiConfigFor(settings));
     enterGrid();
   }

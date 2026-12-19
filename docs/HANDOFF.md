@@ -10,8 +10,10 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-206 mobile shell (`src/mobile.js`, viewport, rotate overlay with pause, fullscreen, audio unlock on touch, `touchPixelRatio`). Status `review`: needs Brian on a real iPhone and Android phone.
 - T-314 pit lane: lane band, pit wall, garages in team colours. Scenery only.
 
-**In progress**
-- T-603 best-lap ghost in qualifying (Sonnet), owns `main.js`.
+- T-603 best-lap ghost in qualifying.
+
+**Know this**
+- Agents symlink `node_modules` into worktrees. `.gitignore` had `node_modules/`, which does not match a symlink, so T-603 committed it and the merge replaced the real folder with a self-link. Fixed (`node_modules` pattern, `npm ci`). Check `git ls-files node_modules` is empty after merges.
 
 **Next**
 - Brian: phone check for T-206; decide T-207 (tilt, auto-throttle) after.

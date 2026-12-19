@@ -76,7 +76,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-601 | Tyre wear and one pit stop | M | M | M5 | todo |  | Deferred to v1.1 |
 | T-602 | Sound: engine pitch by speed, crowd and wind | C | M | M5 | todo |  | Deferred to v1.1 |
-| T-603 | Best-lap ghost (qualifying, localStorage) | S | S | M5 | in progress | claude/sonnet, 2026-12-19 | Brief: `docs/tasks/T-603.md`. Owns `main.js` |
+| T-603 | Best-lap ghost (qualifying, localStorage) | S | S | M5 | done | claude/sonnet, 2026-12-19 | Brief: `docs/tasks/T-603.md`. Reviewed by Opus from a seeded screenshot. 401 tests. `game/ghost.js`, 20 Hz samples, key `lightsout.ghost.valle` (about 26 KB a lap, versioned), alpha 0.4, `?noghost=1`. Orchestrator: autopilot laps no longer saved; agent had committed a `node_modules` symlink (removed, `.gitignore` now `node_modules` without the slash). Not played by hand |
 | T-604 | Circuit 2 design (layout, plan, kit) | H | M | M5 | todo |  | Deferred to v1.1 |
 | T-605 | Circuit 2 data entry from the design | L | S | T-604 | todo |  | Deferred to v1.1 |
 
