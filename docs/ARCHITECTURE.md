@@ -573,6 +573,18 @@ export function drawSettings(ctx, viewport, theme, menu, device)
 
 `main.js` gives `race` `laps: settings.laps` through the race config copy, and `aiConfigFor` to `buildPaceMap` and `createAiCar`. Settings are saved on leaving the settings overlay.
 
+### audio/engineSound.js (T-602)
+
+```js
+export function createEngineSound(config = CONFIG.audio, audioContextFactory) // returns EngineSound
+// EngineSound: update({ speed, maxSpeed, throttle, boost, open, crowd, duck, active }), unlock(), setMuted(bool), dispose()
+export function engineHz(speed, maxSpeed, config = CONFIG.audio.engine)        // pitch, sawtooth over CONFIG.audio.engine.gears gears
+export function crowdLevel(distanceM, config = CONFIG.audio.crowd)             // 0..1
+export function nearestSpriteDistances(segments, segmentLength, name)          // per-segment metres to nearest sprite, once
+```
+
+Engine (saw + detuned square, low-pass opened by throttle), wind (noise, rises with speed squared) and crowd (band-passed noise, swell) all run under one master gain. `main.js` calls `update` once per rendered frame; `active` is true only in quali and race with no overlay, so pause, title, finish and results fade out. `duck` halves engine and wind while the start lights show. Every parameter change uses `setTargetAtTime`. The context is created lazily on the first active, unmuted update. Main passes one `sharedAudioContext()` getter to all three sound modules. Tuning lives in `CONFIG.audio.engine|wind|crowd|duck`.
+
 ### Integration summary
 
 | Task | Edits `main.js` | What it wires |
