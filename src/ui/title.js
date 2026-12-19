@@ -7,15 +7,36 @@ function cap(v) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// A centred panel with a title, one row per menu item and a hint line. The selected row is highlighted.
-export function drawMenuPanel(ctx, viewport, theme, menu, { title, hint, top = null } = {}) {
+// Panel and row geometry, shared by drawing and tap hit-tests so the two always match.
+// Rows are { id, x, y, w, h } in canvas px. Pass title and hint as truthy values when the panel has them.
+export function menuRowRects(viewport, menu, { title = null, hint = null, top = null } = {}) {
   const cfg = CONFIG.screens;
-  const hud = theme.hud;
   const rows = menu.items.length;
   const w = cfg.menuWidth;
   const h = cfg.menuRowHeight * (rows + (title ? 1 : 0) + (hint ? 1 : 0)) + cfg.menuPad * 2;
   const x = (viewport.width - w) / 2;
   const y = top ?? (viewport.height - h) / 2;
+  const first = y + cfg.menuPad + (title ? cfg.menuRowHeight : 0);
+  return {
+    panel: { x, y, w, h },
+    rows: menu.items.map((it, i) => ({ id: it.id, x, y: first + i * cfg.menuRowHeight, w, h: cfg.menuRowHeight })),
+  };
+}
+
+export function titleRowRects(viewport, menu) {
+  return menuRowRects(viewport, menu, { top: CONFIG.screens.menuTop }).rows;
+}
+
+// Index of the row under (x, y), or -1.
+export function rowIndexAt(rects, x, y) {
+  return rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+}
+
+// A centred panel with a title, one row per menu item and a hint line. The selected row is highlighted.
+export function drawMenuPanel(ctx, viewport, theme, menu, { title, hint, top = null } = {}) {
+  const cfg = CONFIG.screens;
+  const hud = theme.hud;
+  const { x, y, w, h } = menuRowRects(viewport, menu, { title, hint, top }).panel;
   ctx.save();
   ctx.fillStyle = hud.panel;
   ctx.fillRect(x, y, w, h);
@@ -88,7 +109,7 @@ export function drawTitle(ctx, viewport, theme, menu, nowS = 0, device = 'keyboa
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = hud.text;
     ctx.font = `600 ${cfg.pressSize}px ${hud.fontFamily}`;
-    ctx.fillText(device === 'pad' ? 'Press A' : 'Press Enter', viewport.width / 2, cfg.menuTop + cfg.menuPad * 2 + cfg.menuRowHeight * menu.items.length + cfg.pressGap);
+    ctx.fillText(device === 'touch' ? cfg.tapPromptTouch : device === 'pad' ? cfg.tapPromptPad : cfg.tapPromptKeyboard, viewport.width / 2, cfg.menuTop + cfg.menuPad * 2 + cfg.menuRowHeight * menu.items.length + cfg.pressGap);
     ctx.restore();
   }
 }
