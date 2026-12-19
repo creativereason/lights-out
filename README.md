@@ -19,6 +19,14 @@ npm test         # unit tests
 npm run build    # static site in dist/
 ```
 
+## Play
+
+The game is published at https://creativereason.github.io/lights-out/ and updates on every push to `main`.
+
+## Deploy
+
+`.github/workflows/deploy.yml` runs the tests, builds with Vite and publishes `dist/` to GitHub Pages. It also runs on demand from the Actions tab (workflow_dispatch). One-time setup: in the repository settings, open Pages and set Source to GitHub Actions. The build uses relative asset paths (`base: './'`), so it works under the `/lights-out/` sub-path.
+
 ## Controls
 
 | Action | Keyboard | Alternate |
