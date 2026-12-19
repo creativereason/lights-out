@@ -267,7 +267,7 @@ export function brakeFromSpeed(cap, distance, share, carCfg = CONFIG.car) // m/s
 
 Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` plus a feed-forward against centrifugal drift (scaled by the aero mods), clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each capped segment ahead, `brakeFromSpeed(cap * corner, distance, share)` is the highest speed from which the car can still brake to the cap. The target is the minimum of those (Infinity on a clear straight). Throttle 1 below the target, coast within `throttleBand` above it, then brake rising to 1 over `brakeBand`.
 
-Aero: the AI asks to open whenever the segment is an aero zone and it is not braking; the shared auto-close on brake applies. Battery: harvest under braking as the player does. Boost while on throttle when either the car ahead (nearest by z, any lane) is within `battery.overtakeGapS` (gap = dz / max(speed, gapMinSpeed)) and no corner cap is within `boostAttackM`, or charge is at least `boostCharge` and no corner cap is within `boostStraightM`. The gap is passed to the battery, so the overtake bonus applies.
+Aero: the AI asks to open whenever the segment is an aero zone and it is not braking; the shared auto-close on brake applies. Battery: harvest under braking as the player does. Boost while on throttle when either the car ahead (nearest by z, any lane) is within `battery.overtakeGapS` (gap = dz / max(speed, gapMinSpeed)) and no corner cap is within `boostAttackM`, or charge is at least `boostCharge` and no corner cap is within `boostStraightM`, or (with `ai.defendBoost`, T-317) the nearest car behind is within `battery.overtakeGapS` and no corner cap is within `boostAttackM`. The gap is passed to the battery, so the overtake bonus applies.
 
 Overtaking: if a car ahead is closer than `overtakeGapM` in z and within `carWidth * 2` in x, shift the target x by `overtakeShift` toward the side with more room, at no more than `shiftRate` half-widths per second, and return to the line when clear. Clamp the target x to `[-0.85, 0.85]` so the AI stays on the road.
 
@@ -443,7 +443,7 @@ This file only composes the modules above. T-506 writes it. Until then `main.js`
 ### game/session.js (T-501)
 
 ```js
-export function aiQualifyingTime(opponentIndex, config = CONFIG.session) // seconds
+export function aiQualifyingTime(opponentIndex, config = CONFIG.session, aiConfig = CONFIG.ai) // seconds
 export function buildGrid(times) // times: [{ id, name, team, isPlayer, time, opponentIndex }] -> GridRow[] sorted by time, slot 0 is pole
 // GridRow: { slot, id, name, team, isPlayer, time, opponentIndex }   opponentIndex is null for the player
 
@@ -459,14 +459,14 @@ export function qualifyingStart(lapLength, config = CONFIG.session) // { z, x, s
 
 export function createWeekend(teams, config = CONFIG.session) // returns Weekend
 // Weekend: {
-//   finishQualifying(playerTime)     builds the grid from AI times and the player's time (null sorts last)
+//   finishQualifying(playerTime, aiConfig?) builds the grid from AI times and the player's time (null sorts last)
 //   grid()                           GridRow[] | null
 //   playerSlot()                     number | null
 //   reset()
 // }
 ```
 
-`aiQualifyingTime(i) = referenceLapS / skills[i] + aiOffsetsS[i]`, using `CONFIG.ai.skills`. It is deterministic, so no AI car is simulated during qualifying. Phases: `ready` until `start()`, `out` while the car runs up to the line, `timed` after it crosses the line (the lap clock runs), `done` when one full lap is timed, when `maxSeconds` of `elapsed` pass (then `playerTime` is null), or on `skip()`. Distance uses wrapped `z` deltas as `race.js` does, so a reset does not double count. `createWeekend` takes the `teams` array from `teams.json`, finds the player team by driver `"You"`, and gives each AI team an `opponentIndex` in team order, matching T-306. The grid rows feed `gridPosition(slot, ...)`, and T-506 replaces the fixed `CONFIG.race.playerSlot`.
+`aiQualifyingTime(i) = referenceLapS / skills[i] + aiOffsetsS[i]`, using `aiConfig.skills` (main.js passes the difficulty-scaled `aiConfigFor(settings)`, T-317; default `CONFIG.ai`). It is deterministic, so no AI car is simulated during qualifying. Phases: `ready` until `start()`, `out` while the car runs up to the line, `timed` after it crosses the line (the lap clock runs), `done` when one full lap is timed, when `maxSeconds` of `elapsed` pass (then `playerTime` is null), or on `skip()`. Distance uses wrapped `z` deltas as `race.js` does, so a reset does not double count. `createWeekend` takes the `teams` array from `teams.json`, finds the player team by driver `"You"`, and gives each AI team an `opponentIndex` in team order, matching T-306. The grid rows feed `gridPosition(slot, ...)`, and T-506 replaces the fixed `CONFIG.race.playerSlot`.
 
 ### game/finish.js (T-504)
 
