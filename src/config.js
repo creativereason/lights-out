@@ -186,7 +186,7 @@ export const CONFIG = {
   lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 36, width: 360, height: 56 },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
-    referenceLapS: 72.5, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
+    referenceLapS: 69.7, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
     runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
   },
   finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
