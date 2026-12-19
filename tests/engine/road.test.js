@@ -77,7 +77,7 @@ describe('buildSegments', () => {
   });
 
   it('defaults run-off to grass on both sides', () => {
-    const plain = buildSegments({ ...valle, runoff: undefined });
+    const plain = buildSegments({ ...valle, runoff: undefined, pit: undefined });
     for (const s of plain) expect(s.runoff).toEqual({ left: 'grass', right: 'grass' });
   });
 
@@ -119,6 +119,65 @@ describe('buildSegments', () => {
     it('ignores unknown sections', () => {
       const segs = buildSegments({ ...track, runoff: [{ section: 'zz', side: 'left', surface: 'gravel', before_m: 0, after_m: 0 }] }, cfg);
       expect(segs.every((s) => s.runoff.left === 'grass')).toBe(true);
+    });
+  });
+
+  describe('pit (T-314)', () => {
+    // 200 m lap in 10 m segments, road half-width 10 m: width_m 20 is 2 half-widths.
+    const track = {
+      length_m: 200,
+      sections: [{ id: 'a', start_m: 0, length_m: 200, elev_start_m: 0, elev_end_m: 0, curve: 0 }],
+    };
+    const cfg = { segmentLength: 10, roadHalfWidth: 10 };
+    const pit = { side: 'left', entry_m: 150, exit_m: 90, offset: 1.5, width_m: 20, blend_m: 30, limiter_m: [185, 64] };
+    const segs = buildSegments({ ...track, pit }, cfg);
+    const inRange = [15, 16, 17, 18, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+    it('resolves onto segments across the start line', () => {
+      for (const i of inRange) {
+        expect(segs[i].pit.side).toBe('left');
+        expect(segs[i].pit.inner).toBe(1.5);
+      }
+    });
+
+    it('leaves segments outside the range without pit', () => {
+      for (const i of [9, 10, 11, 12, 13, 14]) expect(segs[i].pit).toBeUndefined();
+      expect(buildSegments(track, cfg).every((s) => s.pit === undefined)).toBe(true);
+    });
+
+    it('blends the outer edge from nothing at the ends to full width in the middle', () => {
+      expect(segs[15].pit.outer).toBeCloseTo(1.5); // starts at the entry
+      expect(segs[15].pit.outerEnd).toBeGreaterThan(1.5);
+      expect(segs[15].pit.outerEnd).toBeLessThan(segs[16].pit.outerEnd);
+      expect(segs[16].pit.outer).toBeCloseTo(segs[15].pit.outerEnd); // continuous between segments
+      expect(segs[17].pit.outerEnd).toBeCloseTo(3.5); // full width 30 m past the entry
+      for (const i of [18, 19, 0, 1, 2, 3, 4, 5]) {
+        expect(segs[i].pit.outer).toBeCloseTo(3.5);
+        expect(segs[i].pit.outerEnd).toBeCloseTo(3.5);
+      }
+      expect(segs[6].pit.outer).toBeCloseTo(3.5); // exit blend from 60 m to 90 m
+      expect(segs[7].pit.outer).toBeLessThan(3.5);
+      expect(segs[8].pit.outerEnd).toBeCloseTo(1.5); // ends at the exit
+    });
+
+    it('sets the run-off on its side to asphalt over the full-width part only', () => {
+      for (const i of [18, 19, 0, 1, 2, 3, 4, 5]) expect(segs[i].runoff.left).toBe('asphalt');
+      for (const i of [15, 16, 6, 7, 8, 10]) expect(segs[i].runoff.left).toBe('grass');
+      expect(segs.every((s) => s.runoff.right === 'grass')).toBe(true);
+    });
+
+    it('marks the speed-limit lines with their distance into the segment', () => {
+      expect(segs[18].pit.limitAt).toBeCloseTo(5);
+      expect(segs[6].pit.limitAt).toBeCloseTo(4);
+      expect(segs.filter((s) => s.pit?.limitAt != null)).toHaveLength(2);
+    });
+
+    it('resolves Valle: lane beside the grid, asphalt run-off on the left there', () => {
+      const s0 = findSegment(segments, 5);
+      expect(s0.pit.side).toBe('left');
+      expect(s0.pit.outer - s0.pit.inner).toBeCloseTo(valle.pit.width_m / DEFAULTS.roadHalfWidth);
+      expect(s0.runoff.left).toBe('asphalt');
+      expect(findSegment(segments, 1000).pit).toBeUndefined();
     });
   });
 });

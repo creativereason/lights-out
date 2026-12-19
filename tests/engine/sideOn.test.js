@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sampleDepths, stripCount, sideOnLayout, uAt, postRanges } from '../../src/engine/sideOn.js';
+import { sampleDepths, stripCount, sideOnLayout, uAt, postRanges, garageBays } from '../../src/engine/sideOn.js';
 import { CONFIG } from '../../src/config.js';
 
 const stand = CONFIG.props.sprites['trackside/grandstand'];
@@ -103,5 +103,30 @@ describe('postRanges', () => {
     expect(p).toHaveLength(2); // posts at about 8 and 16; the one at 0 and the one at 24 are outside
     expect(p[0][0]).toBeGreaterThanOrEqual(5);
     expect(p[1][1]).toBeLessThanOrEqual(16);
+  });
+});
+
+describe('garageBays (T-314)', () => {
+  it('splits the block into bays with a gap between doors, cycling through the teams', () => {
+    const bays = garageBays(100, 60, 10, 2, -Infinity, Infinity, 4);
+    expect(bays).toHaveLength(6);
+    expect(bays[0]).toEqual({ d0: 101, d1: 109, team: 0 });
+    expect(bays[5]).toEqual({ d0: 151, d1: 159, team: 1 });
+    expect(bays.map((b) => b.team)).toEqual([0, 1, 2, 3, 0, 1]);
+  });
+
+  it('clamps to the drawn depths and drops bays outside them', () => {
+    const bays = garageBays(100, 60, 10, 2, 115, 135, 6);
+    expect(bays.map((b) => b.team)).toEqual([1, 2, 3]);
+    expect(bays[0]).toEqual({ d0: 115, d1: 119, team: 1 });
+    expect(bays[2]).toEqual({ d0: 131, d1: 135, team: 3 });
+  });
+
+  it('has pit wall and garage defs with no hit box', () => {
+    for (const name of ['trackside/pit-wall', 'trackside/garage']) {
+      const def = CONFIG.props.sprites[name];
+      expect(def.sideOn).toBe(true);
+      expect(def.hitWidth).toBe(0);
+    }
   });
 });

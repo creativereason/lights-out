@@ -340,6 +340,26 @@
       "side": "over"
     },
     {
+      "sprite": "trackside/pit-wall",
+      "at_m": 3950,
+      "side": "left",
+      "offset": 1.38,
+      "repeat": {
+        "every_m": 60,
+        "count": 10
+      }
+    },
+    {
+      "sprite": "trackside/garage",
+      "at_m": 3955,
+      "side": "left",
+      "offset": 3.8,
+      "repeat": {
+        "every_m": 60,
+        "count": 6
+      }
+    },
+    {
       "sprite": "trackside/umbrella-pine",
       "at_m": 10,
       "side": "right",
@@ -397,7 +417,7 @@
       "sprite": "trackside/grandstand",
       "at_m": 420,
       "side": "left",
-      "offset": 1.8,
+      "offset": 3.5,
       "repeat": {
         "every_m": 40,
         "count": 5
@@ -1012,5 +1032,17 @@
       "before_m": 100,
       "after_m": 40
     }
-  ]
+  ],
+  "pit": {
+    "side": "left",
+    "entry_m": 3860,
+    "exit_m": 650,
+    "offset": 1.6,
+    "width_m": 9,
+    "blend_m": 60,
+    "limiter_m": [
+      3925,
+      585
+    ]
+  }
 }
