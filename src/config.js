@@ -104,10 +104,10 @@ export const CONFIG = {
   // Opponent driving (T-302).
   ai: {
     skills: [0.97, 0.95, 0.93, 0.91, 0.89], // pace factor per opponent, by opponent index
-    lookAheadM: 150, brakeDecel: 28, // m/s^2 the AI plans to brake with (below car.brake)
+    lookAheadM: 400, brakeDecel: 12, // m/s^2 the AI plans to brake with (below car.brake)
     lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
     steerGain: 2.5, throttleBand: 3, // steer per half-width of error; m/s over target before braking
-    overtakeGapM: 18, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
+    overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
   },
 
   // Car and prop collisions (T-303).
