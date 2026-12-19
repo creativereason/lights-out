@@ -474,6 +474,8 @@ Steering is a drag thumb: a touch that **starts** inside `steer` owns steering u
 
 `createInput(target, config, getPads, touch = null)` gains a 4th argument. `device` becomes `'keyboard' | 'pad' | 'touch'`. Last used wins: a touch sets `'touch'`, a key down sets `'keyboard'`, a pad reading past its deadzone or a button press sets `'pad'`. When `device` is `'touch'`, touch owns steer, throttle and brake. Touch `aero` toggles on press, `boost` is held, `pause` feeds `pressed('pause')`. Menu taps are not `Input`'s job: `main.js` reads `touch.taps()` and hit-tests them against screen row rects (T-205).
 
+Touch UI helpers (T-205), all pure except the draw functions: `ui/touchOverlay.js` exports `drawTouchOverlay(ctx, layout, theme, state)`, `drawBackButton(ctx, viewport, theme)`, `touchBackRect(viewport)`, `pointInRect(rect, x, y)`. `ui/title.js` exports `menuRowRects`, `titleRowRects(viewport, menu)`, `rowIndexAt(rects, x, y)`; `drawMenuPanel` draws from `menuRowRects` so hit rects match. `ui/settings.js` exports `settingsRowRects(viewport, menu)` and `settingsTap(viewport, menu, point)` returning `{ index, delta, back }`. `controlsRows('touch')` lists the touch controls.
+
 ### ui/controls.js (T-202)
 
 ```js
