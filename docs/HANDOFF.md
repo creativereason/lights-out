@@ -29,6 +29,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 **In progress**
 - T-307 M3 polish (Sonnet).
 - Wave A in parallel: T-402 battery, T-201 gamepad, T-501 qualifying, T-502 broadcast HUD, T-504 finish (Sonnet); T-403 meters, T-202 controls screen, T-503 cards (Haiku). T-401 aero waits for T-307 because both edit `car.js`.
+- Brian playtest feedback: grandstands look wrong when driving past (T-308, after T-307), and the start needs sound (T-309, Haiku, hooked in by T-404).
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
