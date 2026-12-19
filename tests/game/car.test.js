@@ -203,3 +203,14 @@ describe('spriteForSteer', () => {
     expect(spriteForSteer(-0.31)).toEqual({ name: 'car/rear-turn-right', flip: true });
   });
 });
+
+describe('hold off the road', () => {
+  it('counts down while the car is on the grass', () => {
+    const car = createPlayerCar();
+    car.x = 1.5;
+    car.speed = 10;
+    car.hold = 1;
+    drive(car, idle, straight, Math.round(1 / STEP) + 2);
+    expect(car.hold).toBe(0);
+  });
+});

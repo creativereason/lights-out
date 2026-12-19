@@ -131,7 +131,11 @@ export const CONFIG = {
   },
 
   // Race session (T-305).
-  race: { laps: 3, playerSlot: 3, gridFirstM: 10, gridGapM: 8, gridLateral: 0.35, intervalMinSpeed: 10 },
+  race: { laps: 3, playerSlot: 3, gridFirstM: 10, gridGapM: 8, gridLateral: 0.35, intervalMinSpeed: 10,
+    finishTimeoutS: 30, // seconds after the player finishes before results show, finished or not
+    cooldownSkill: 0, // AI pace factor for cars that have finished: 0 brakes to a stop on the line
+    nearDepthM: 10, // AI cars closer than this to the camera use the player-lane projection
+  },
 
   // v1 blocks: F1 layer, broadcast HUD, weekend, screens (T-401 to T-703).
   aero: {

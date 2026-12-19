@@ -75,7 +75,8 @@ export function createPlayerCar(config = CONFIG.car) {
       car.steer = inputState.steer ?? 0;
 
       const offRoad = Math.abs(car.x) > 1;
-      const holding = car.hold > 0 && !offRoad;
+      const hadHold = car.hold > 0;
+      const holding = hadHold && !offRoad;
 
       if (holding) {
         car.speed = 0;
@@ -101,7 +102,8 @@ export function createPlayerCar(config = CONFIG.car) {
 
       updateOffTrack(car, dt, exitZ, cfg);
 
-      if (holding) {
+      // Hold counts down off the road too, so a spin that ends on the grass cannot hold forever.
+      if (hadHold) {
         car.hold = Math.max(0, car.hold - dt);
         if (car.hold < 1e-9) car.hold = 0;
       }
