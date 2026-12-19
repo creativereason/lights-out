@@ -85,7 +85,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-701 | Title screen and settings | M | M | T-201, T-202, T-506 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-701.md`. Reviewed by Opus. `createScreens` flow: title, settings (laps, difficulty, sound; localStorage), controls overlay (C), pause overlay with controls. Debug params bypass the title; `?title=1` forces it. Readout and hint on panels; tower hidden under the flag. No quit-to-title from pause; reload persistence and pad navigation untested |
-| T-702 | Performance pass | M | S | T-701 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-702.md`. Writes `docs/PERF.md` |
+| T-702 | Performance pass | M | S | T-701 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-702.md`. Reviewed by Opus. Already at 60 fps headless; render about 0.8 ms per frame. Reused draw-list allocations, cached hint widths, `?perf=1` overlay. See `docs/PERF.md`. First-sight sprite rasterizing stalls up to about 150 ms early in a run |
 | T-703 | Deploy to GitHub Pages via GitHub Actions | S | XS | T-701, T-702 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-703.md`. Reviewed by Opus. `.github/workflows/deploy.yml`: test, build, deploy-pages on push to main. Pages enabled with Source GitHub Actions by the orchestrator. Subpath build checked: all 17 assets load under /lights-out/ |
 
 ## Later
