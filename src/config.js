@@ -27,7 +27,15 @@ export const CONFIG = {
   },
 
   // Keyboard steering ramp (T-102).
-  input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1 },
+  input: { steerRampSeconds: 0.15, steerReturnSeconds: 0.1,
+    // Gamepad and wheel (T-201).
+    pad: {
+        deadzone: 0.08, steerAxis: 0, throttleAxis: 2, brakeAxis: 3, // used when the pad is not 'standard' mapped
+        triggerThrottle: 7, triggerBrake: 6, // standard mapping: button.value
+        buttons: { aero: 2, boost: 5, pause: 9, confirm: 0, back: 1, controls: 8, up: 12, down: 13, left: 14, right: 15 },
+        labels: { aero: 'X', boost: 'RB', pause: 'Start', confirm: 'A', back: 'B', controls: 'Back', throttle: 'RT', brake: 'LT', steer: 'Left stick' },
+      },
+  },
 
   // Player car physics (T-107). Speeds in m/s, accel and brake in m/s^2.
   car: {
@@ -124,4 +132,30 @@ export const CONFIG = {
 
   // Race session (T-305).
   race: { laps: 3, playerSlot: 3, gridFirstM: 10, gridGapM: 8, gridLateral: 0.35, intervalMinSpeed: 10 },
+
+  // v1 blocks: F1 layer, broadcast HUD, weekend, screens (T-401 to T-703).
+  aero: {
+    switchSeconds: 0.4, autoCloseBrake: 0.3,
+    openAccelScale: 1.1, openMaxSpeedScale: 1.06, openCentrifugalScale: 1.35, openSteerScale: 0.85,
+  },
+  battery: {
+    startCharge: 0.5, harvestPerSecond: 0.25, harvestRefSpeed: 60, drainPerSecond: 0.2, minToBoost: 0.02, lowWarn: 0.15,
+    boostAccelScale: 1.5, boostMaxSpeedScale: 1.04,
+    overtakeGapS: 1, overtakeAccelScale: 1.8, overtakeMaxSpeedScale: 1.08,
+  },
+  meters: { pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12 },
+  tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
+  lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
+  lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
+  session: {
+    referenceLapS: 74, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
+    runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
+  },
+  finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
+  settings: {
+    storageKey: 'lights-out.settings.v1',
+    laps: { min: 1, max: 5, default: 3 },
+    difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
+  },
+  screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
 };

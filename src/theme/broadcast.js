@@ -11,6 +11,10 @@ export const BROADCAST = {
     kerb: { light: '#FFFFFF', dark: '#D94545' },
     edgeLine: '#FFFFFF',
   },
+  // Broadcast HUD panels and type (T-502, T-505).
+  hud: {
+    panel: 'rgba(13, 17, 23, 0.78)', panelEdge: '#2A3340', text: '#E6EFF6', textDim: '#9AA8B6',
+    accent: '#1FA39A', warn: '#E9803A', boost: '#E8B53A', danger: '#D94545', player: '#E8B53A',
+    fontFamily: 'system-ui, sans-serif', numberFamily: 'ui-monospace, Menlo, Consolas, monospace',
+  },
 };
-
-export default BROADCAST;

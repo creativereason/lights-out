@@ -44,44 +44,46 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | todo | | |
-| T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | todo | | |
-| T-403 | HUD meters for aero state and battery | C | S | T-401, T-402 | todo | | |
+| T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | ready |  | Brief: `docs/tasks/T-401.md`. Also edits `src/game/car.js` (`mods` argument, `spriteForSteer` signature). Starts after T-307 (also edits car.js) |
+| T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | ready |  | Brief: `docs/tasks/T-402.md`. |
+| T-403 | HUD meters for aero state and battery | S | S | T-401, T-402 contracts | ready |  | Brief: `docs/tasks/T-403.md`. |
+| T-404 | M4 integration: aero, battery and meters in `src/main.js` | M | S | T-306, T-401, T-402, T-403 | todo | | Brief: `docs/tasks/T-404.md`. Only M4 task that edits `src/main.js` |
 
 ## Phase 4: Input polish (M2)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-403 | todo | | Brief: `docs/tasks/T-201.md`. Do not dispatch until T-403 is done. Keyboard stays the drive path until then. |
-| T-202 | Controls screen showing the key map | C | S | T-403 | todo | | Brief: `docs/tasks/T-202.md`. Do not dispatch until T-403 is done. The map includes aero and boost. |
+| T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-306 | ready |  | Brief refreshed. Adds `src/input/gamepad.js`, `device` state and menu `pressed` actions. No `main.js` edit |
+| T-202 | Controls screen showing the key map | S | S | contracts only | ready |  | Brief refreshed. Writes `src/ui/controls.js` only. T-701 owns the key hook |
 
 ## Phase 5: Weekend and style (M5)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-501 | Qualifying lap that sets the grid | M | M | T-305 | todo | | |
-| T-502 | Timing tower and lower thirds in the Broadcast refined style | C | M | T-305 | todo | | |
-| T-503 | Starting grid and results cards | C | S | T-501 | todo | | |
-| T-504 | Finish sequence: side-view camera cut, chequered flag, parc fermé | M | M | T-305 | todo | | Uses `car/side-*.svg` |
-| T-505 | Theme pass: Broadcast refined colors and type everywhere | M | S | T-502, T-503 | todo | | |
+| T-501 | Qualifying lap that sets the grid | M | M | T-305 | ready |  | Brief: `docs/tasks/T-501.md`. Calibrates `session.referenceLapS` by simulating a lap |
+| T-502 | Timing tower and lower thirds in the Broadcast refined style | M | M | T-305 | ready |  | Brief: `docs/tasks/T-502.md`. Creates `hud/format.js`, `events.js`, `lowerthirds.js`, `tower.js`, `lights.js` |
+| T-503 | Starting grid and results cards | S | S | T-305 | ready |  | Brief: `docs/tasks/T-503.md`. |
+| T-504 | Finish sequence: side-view camera cut, chequered flag, parc fermé | M | M | T-305 | ready |  | Brief: `docs/tasks/T-504.md`. Creates `game/finish.js` and `ui/finishScene.js` |
+| T-505 | Theme pass: Broadcast refined colors and type everywhere | S | S | T-403, T-502, T-503, T-504 | todo |  | Brief: `docs/tasks/T-505.md`. Values and color swaps only |
+| T-506 | M5 integration: qualifying, grid, broadcast HUD, finish and results in `src/main.js`, plus `src/hud/hud.js` | M | M | T-404, T-501, T-502, T-503, T-504 | todo | | Brief: `docs/tasks/T-506.md`. Only M5 task that edits `src/main.js` |
 
 ## Phase 6: Depth (M6)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-601 | Tyre wear and one pit stop | M | M | M5 | todo | | |
-| T-602 | Sound: engine pitch by speed, crowd and wind | C | M | M5 | todo | | |
-| T-603 | Best-lap ghost | S | S | M5 | todo | | |
-| T-604 | Circuit 2 design (layout, plan, kit) | H | M | M5 | todo | | |
-| T-605 | Circuit 2 data entry from the design | L | S | T-604 | todo | | |
+| T-601 | Tyre wear and one pit stop | M | M | M5 | todo |  | Deferred to v1.1 |
+| T-602 | Sound: engine pitch by speed, crowd and wind | C | M | M5 | todo |  | Deferred to v1.1 |
+| T-603 | Best-lap ghost | S | S | M5 | todo |  | Deferred to v1.1 |
+| T-604 | Circuit 2 design (layout, plan, kit) | H | M | M5 | todo |  | Deferred to v1.1 |
+| T-605 | Circuit 2 data entry from the design | L | S | T-604 | todo |  | Deferred to v1.1 |
 
 ## Phase 7: Ship (M7)
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-701 | Title screen and settings | C | S | M6 | todo | | |
-| T-702 | Performance pass | H | S | M6 | todo | | |
-| T-703 | Deploy to GitHub Pages, link from creativereason.com | S | XS | T-701, T-702 | todo | | |
+| T-701 | Title screen and settings | M | M | T-201, T-202, T-506 | todo |  | Brief: `docs/tasks/T-701.md`. Screen state machine, title, settings, controls and pause overlays |
+| T-702 | Performance pass | M | S | T-701 | todo |  | Brief: `docs/tasks/T-702.md`. Writes `docs/PERF.md` |
+| T-703 | Deploy to GitHub Pages via GitHub Actions | S | XS | T-701, T-702 | todo |  | Brief: `docs/tasks/T-703.md`. Brian enables Pages (Source: GitHub Actions) |
 
 ## Later
 

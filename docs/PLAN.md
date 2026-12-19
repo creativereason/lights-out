@@ -35,7 +35,7 @@ Each phase ends with something playable in the browser. Inside a phase, tasks ru
 | 3 F1 layer (M4) | Active aero, battery boost, meters | T-401, T-402 in parallel, then T-403 |
 | 4 Input polish (M2) | Tuned steering, gamepad and wheel | T-201, T-202 |
 | 5 Weekend and style (M5) | Qualifying, broadcast HUD, results, finish sequence | T-501, T-502, T-503 in parallel, then T-504, T-505 |
-| 6 Depth (M6) | Tyres, pit stop, sound, ghost, two more circuits | All parallel |
+| 6 Depth (M6), v1.1 | Tyres, pit stop, sound, ghost, two more circuits | All parallel |
 | 7 Ship (M7) | Title screen, performance, deploy | T-701, T-702, then T-703 |
 | Later | Rust and WebAssembly port | R-001 spike after M7 |
 
