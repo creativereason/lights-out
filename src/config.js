@@ -41,8 +41,17 @@ export const CONFIG = {
   car: {
     maxSpeed: 95,
     accel: 14,
-    brake: 38,
-    coastDecel: 6, // m/s^2 when throttle and brake are both released
+    brake: 38, // m/s^2 full brake at maxSpeed (before drag); scaled down at low speed, see brakeLowFactor
+    // Brake strength at speed 0 as a share of `brake`. Strength rises linearly to 1 at maxSpeed
+    // to mimic downforce: high-speed stops are strong, low-speed stops stay controllable.
+    brakeLowFactor: 0.6,
+    coastDecel: 6, // m/s^2 flat rolling decel when throttle and brake are both released
+    // Aero drag: decel = dragCoeff * (speed / maxSpeedScale)^2, so it follows the car's own top speed.
+    // 0.001 gives 9 m/s^2 at 95 m/s, so lift-off totals 15 m/s^2 there and 6.9 at 30 m/s.
+    dragCoeff: 0.001, // m/s^2 per (m/s)^2, at maxSpeedScale 1
+    // Share of drag applied while on throttle. 0.4 costs 3.6 m/s^2 of the 14 m/s^2 accel at 95 m/s,
+    // so top speed is approached smoothly; maxSpeed still caps it.
+    throttleDragShare: 0.4,
     offRoadDecel: 30,
     offRoadHold: 3, // seconds throttle stays ignored after the car is back on the road
     offLimit: 4, // seconds off the road before a reset behind the exit

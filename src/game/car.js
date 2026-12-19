@@ -100,9 +100,16 @@ export function createPlayerCar(config = CONFIG.car) {
         if (brake > 0) car.speed -= cfg.brake * brake * dt;
         car.speed -= cfg.offRoadDecel * dt;
       } else {
-        if (throttle > 0) car.speed += cfg.accel * m.accelScale * throttle * dt;
-        if (brake > 0) car.speed -= cfg.brake * brake * dt;
-        if (throttle === 0 && brake === 0) car.speed -= cfg.coastDecel * dt;
+        // Drag scales with speed relative to this car's own top speed, so aero-open keeps its edge.
+        const rel = car.speed / m.maxSpeedScale;
+        const drag = cfg.dragCoeff * rel * rel;
+        if (throttle > 0) car.speed += (cfg.accel * m.accelScale * throttle - drag * cfg.throttleDragShare) * dt;
+        if (brake > 0) {
+          const ratio = Math.min(1, car.speed / cfg.maxSpeed);
+          const strength = cfg.brakeLowFactor + (1 - cfg.brakeLowFactor) * ratio;
+          car.speed -= (cfg.brake * strength * brake + drag) * dt;
+        }
+        if (throttle === 0 && brake === 0) car.speed -= (cfg.coastDecel + drag) * dt;
         car.speed = Math.min(car.speed, cfg.maxSpeed * m.maxSpeedScale);
       }
       car.speed = Math.max(0, car.speed);
