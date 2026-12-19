@@ -14,6 +14,10 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - Headless Chrome screenshots need `--timeout=6000`; with `--virtual-time-budget` sprites never load.
 
 - M3 contracts and briefs (Sonnet): contracts for `game/start.js`, `game/props.js`, `game/ai.js`, `game/race.js`, `game/collisions.js` in `docs/ARCHITECTURE.md`; briefs T-301 to T-306. AI cars wrap `createPlayerCar` with synthetic input, so `updateOffTrack` stays the one off-track rule. Spin-out reuses `car.hold`. Only T-306 edits `main.js`.
+- All M3 config blocks are pre-added to `src/config.js` by the orchestrator, so parallel tasks only change values inside their own block.
+
+**In progress**
+- T-304 start lights (Haiku), T-301 props (Sonnet), T-302 AI (Sonnet), T-305 race (Sonnet), in parallel worktrees. T-303 and T-306 follow.
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
