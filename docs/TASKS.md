@@ -35,8 +35,8 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-301 | Place props from `valle.json`, tune offsets, add hit boxes | M | M | T-110 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-301.md`. Reviewed by Opus. `placeProps` with seeded jitter, kerb clearance from sprite width. Sizes and offsets not checked in a browser yet; T-306 checks them when it draws props |
 | T-302 | `src/game/ai.js`: racing line, pace from `apex_kmh`, overtaking | M | M | T-110 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-302.md`. |
 | T-303 | Car-to-car and prop collisions, spin-out | M | M | T-301, T-302, T-111 | todo | | Off-track slowdown and reset are T-111. AI uses that same rule. Do not invent a second one here. Brief: `docs/tasks/T-303.md`. |
-| T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | in-progress | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-304.md`. |
-| T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-305.md`. |
+| T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-304.md`. Reviewed by Opus. Throttle on the step that reaches go counts as a jump start; reaction counts from steps that begin in go |
+| T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-305.md`. Reviewed by Opus. Lap count uses wrapped deltas and max distance, so a backward reset never adds a lap |
 | T-306 | M3 integration: lights, AI field, props, collisions, race and text HUD in `src/main.js` | M | M | T-301, T-302, T-303, T-304, T-305 | todo | | Brief: `docs/tasks/T-306.md`. Only this task edits `src/main.js`. |
 
 ## Phase 3: F1 layer (M4)
