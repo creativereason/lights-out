@@ -37,11 +37,15 @@ import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
 import { drawTouchOverlay, drawBackButton, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
+import { COARSE_QUERY, PORTRAIT_QUERY, mediaMatches, pixelRatioFor } from './mobile.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 canvas.width = CONFIG.render.width;
 canvas.height = CONFIG.render.height;
+// Phones and tablets rasterize sprites at the lower touch ratio. sprites.js reads CONFIG.render at draw time (T-206).
+CONFIG.render.pixelRatio = pixelRatioFor(mediaMatches(COARSE_QUERY), CONFIG.render);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const viewport = { width: CONFIG.render.width, height: CONFIG.render.height };
 const segments = buildSegments(valle);
@@ -429,6 +433,8 @@ function update(dt) {
     return;
   }
   if (overlay === 'pause') {
+    // Held upright: the rotate overlay covers the game, so nothing may resume behind it (T-206).
+    if (portraitNow) return;
     // The touch that opened the pause overlay ends on the pause button; that release must not resume.
     const resumeTap = taps.some((t) => !pointInRect(touchZones.pause, t.x, t.y));
     if (resumeTap || input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
@@ -473,10 +479,39 @@ function update(dt) {
   tick(dt, input.state, confirm);
 }
 
-window.addEventListener('keydown', () => {
+// Audio: any key or press unlocks it. iOS only allows the unlock inside a gesture handler (T-206).
+const unlockAudio = () => {
   startSound.unlock();
   impactSound.unlock();
+};
+window.addEventListener('keydown', unlockAudio);
+window.addEventListener('pointerdown', unlockAudio);
+
+// Fullscreen on the first touch. Safari on iPhone has no Fullscreen API; the apple-mobile-web-app meta covers that case.
+let fullscreenTried = false;
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || fullscreenTried) return;
+  fullscreenTried = true;
+  try {
+    document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+  } catch {
+    // Not allowed here. The game runs in the page as before.
+  }
 });
+
+// Held upright on a phone: the CSS rotate overlay covers the game, so pause it (T-206).
+let portraitNow = false;
+function onPortrait(on) {
+  portraitNow = on;
+  if (on && overlayName() !== 'pause') screens.send('pause'); // send() ignores this outside quali and race
+}
+if (typeof window.matchMedia === 'function') {
+  const portraitMq = window.matchMedia(PORTRAIT_QUERY);
+  const onChange = (e) => onPortrait(e.matches);
+  if (portraitMq.addEventListener) portraitMq.addEventListener('change', onChange);
+  else if (portraitMq.addListener) portraitMq.addListener(onChange);
+  if (portraitMq.matches) onPortrait(true);
+}
 
 // ---- Drawing ----
 function drawText(lines, x, y, lineHeight, align = 'left') {
