@@ -53,8 +53,8 @@ describe('aiConfigFor', () => {
 
   it('scales and caps', () => {
     const hard = aiConfigFor({ difficulty: 'hard' }).skills;
-    hard.forEach((s, i) => expect(s).toBeCloseTo(Math.min(CONFIG.settings.difficulty.maxSkill, CONFIG.ai.skills[i] * 1.04)));
-    const big = aiConfigFor({ difficulty: 'hard' }, { skills: [1, 0.5] }).skills;
+    hard.forEach((s, i) => expect(s).toBeCloseTo(Math.min(CONFIG.settings.difficulty.maxSkill, CONFIG.ai.skills[i] * CONFIG.settings.difficulty.scale.hard)));
+    const big = aiConfigFor({ difficulty: 'hard' }, { skills: [2, 0.5] }).skills;
     expect(big[0]).toBe(CONFIG.settings.difficulty.maxSkill);
     expect(aiConfigFor({ difficulty: 'easy' }).skills[0]).toBeLessThan(CONFIG.ai.skills[0]);
   });

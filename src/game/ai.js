@@ -2,7 +2,9 @@
 // Contract: docs/ARCHITECTURE.md, game/ai.js.
 
 import { CONFIG } from '../config.js';
-import { createPlayerCar } from './car.js';
+import { createPlayerCar, combineMods } from './car.js';
+import { createAero } from './aero.js';
+import { createBattery } from './battery.js';
 import { findSegment } from '../engine/road.js';
 
 const KMH_TO_MS = 1 / 3.6;
@@ -71,12 +73,66 @@ export function gridSlotToSkill(index, config = CONFIG.ai) {
   return skills[i];
 }
 
-/** Opponent car: a player car driven by synthetic input. */
+// Braking-distance tables, one per planned brake share. D[i] is the distance (m) to stop from
+// i * BRAKE_TABLE_DV m/s under `share` of the car's real full-brake decel (brake curve plus drag).
+const BRAKE_TABLE_DV = 0.25;
+const brakeTables = new Map();
+
+function brakeTable(share, carCfg) {
+  const key = `${share}|${carCfg.brake}|${carCfg.brakeLowFactor}|${carCfg.dragCoeff}|${carCfg.maxSpeed}`;
+  let table = brakeTables.get(key);
+  if (table) return table;
+  const top = carCfg.maxSpeed * 1.3;
+  const n = Math.ceil(top / BRAKE_TABLE_DV) + 1;
+  table = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    const v = (i - 0.5) * BRAKE_TABLE_DV;
+    const ratio = Math.min(1, v / carCfg.maxSpeed);
+    const decel = carCfg.brake * (carCfg.brakeLowFactor + (1 - carCfg.brakeLowFactor) * ratio) + carCfg.dragCoeff * v * v;
+    table[i] = table[i - 1] + (v * BRAKE_TABLE_DV) / (decel * share);
+  }
+  brakeTables.set(key, table);
+  return table;
+}
+
+function stopDistance(table, v) {
+  const f = v / BRAKE_TABLE_DV;
+  const i = Math.min(table.length - 2, Math.floor(f));
+  return table[i] + (table[i + 1] - table[i]) * (f - i);
+}
+
+/** Highest speed from which the car can brake to `cap` within `distance`, using the table's share. */
+export function brakeFromSpeed(cap, distance, share, carCfg = CONFIG.car) {
+  const table = brakeTable(share, carCfg);
+  const want = stopDistance(table, cap) + distance;
+  if (want >= table[table.length - 1]) return Infinity;
+  let lo = 0;
+  let hi = table.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (table[mid] <= want) lo = mid;
+    else hi = mid;
+  }
+  const span = table[hi] - table[lo];
+  return (lo + (span > 0 ? (want - table[lo]) / span : 0)) * BRAKE_TABLE_DV;
+}
+
+/** Corner speed factor and planned brake share for a skill. Skill 1 is the reference driver. */
+export function skillPace(skill, config = CONFIG.ai) {
+  const cfg = { ...CONFIG.ai, ...config };
+  const corner = 1 + cfg.cornerSkillGain * (skill - 1);
+  const share = Math.min(1, Math.max(cfg.brakeShareMin, cfg.brakeShare + cfg.brakeShareGain * (skill - 1)));
+  return { corner, share };
+}
+
+/** Opponent car: a player car driven by synthetic input, with its own aero and battery. */
 export function createAiCar(team, gridSlot, config = CONFIG.ai) {
   const cfg = { ...CONFIG.ai, ...config };
   const carCfg = CONFIG.car;
   const car = createPlayerCar();
   const baseUpdate = car.update;
+  const aero = createAero();
+  const battery = createBattery();
   let offset = 0; // overtaking shift from the racing line, half-widths
   let side = 0;
 
@@ -87,6 +143,8 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
   car.skill = gridSlotToSkill(gridSlot, cfg);
   car.isAi = true;
   car.targetX = 0;
+  car.aero = aero;
+  car.battery = battery;
 
   car.update = function update(dt, segments, ctx = {}) {
     const pace = ctx.pace;
@@ -94,17 +152,23 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     const lap = segLen * segments.length;
     const seg = findSegment(segments, car.z);
     const idx = seg.index;
+    const { corner: cornerScale, share } = skillPace(car.skill, cfg);
 
-    // Target x: racing line plus overtaking offset.
+    // Nearest car ahead (any lateral position) for the battery gap, and the closest one in our lane.
     const lineX = pace ? pace.line[idx] : 0;
     let wanted = 0;
     const crit = CONFIG.collisions.carWidth * 2;
     let blocker = null;
+    let blockerDz = Infinity;
+    let aheadDz = Infinity;
     for (const other of ctx.cars ?? []) {
       if (other === car) continue;
       const dz = wrapDistance(other.z - car.z, lap);
-      if (dz > 0 && dz < cfg.overtakeGapM && Math.abs(other.x - car.x) < crit) {
-        if (!blocker || dz < wrapDistance(blocker.z - car.z, lap)) blocker = other;
+      if (dz <= 0) continue;
+      if (dz < aheadDz) aheadDz = dz;
+      if (dz < cfg.overtakeGapM && Math.abs(other.x - car.x) < crit && dz < blockerDz) {
+        blocker = other;
+        blockerDz = dz;
       }
     }
     if (blocker) {
@@ -122,31 +186,46 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     const targetX = Math.min(MAX_TARGET_X, Math.max(-MAX_TARGET_X, lineX + offset));
     car.targetX = targetX;
 
-    // Steering: proportional to error, plus feed-forward against centrifugal drift.
-    const speedRatio = car.speed / carCfg.maxSpeed;
-    const feedForward = (seg.curve * carCfg.centrifugal * speedRatio) / carCfg.steerRate;
-    const steer = Math.min(1, Math.max(-1, cfg.steerGain * (targetX - car.x) + feedForward));
-
-    // Speed target: skill cap, then braking plan for every cap within lookAheadM.
-    let target = carCfg.maxSpeed * car.skill;
+    // Speed target: no cap of its own; the car's top speed limits it. Plan braking for every corner
+    // cap within lookAheadM with `share` of the real brake curve.
+    let target = Infinity;
+    let toCorner = Infinity; // meters to the next capped segment ahead
     if (pace) {
       const count = segments.length;
       const reach = Math.ceil(cfg.lookAheadM / segLen);
+      const into = car.z - seg.z;
       for (let n = 0; n <= reach; n++) {
         const cap = pace.corner[(idx + n) % count];
         if (!Number.isFinite(cap)) continue;
-        const scaled = cap * car.skill;
-        const distance = Math.max(0, n * segLen - (car.z - seg.z));
-        target = Math.min(target, Math.sqrt(scaled * scaled + 2 * cfg.brakeDecel * distance));
+        const distance = Math.max(0, n * segLen - into);
+        if (distance < toCorner) toCorner = distance;
+        target = Math.min(target, brakeFromSpeed(cap * cornerScale, distance, share, carCfg));
       }
     }
 
     let throttle = 0;
     let brake = 0;
-    if (car.speed > target + cfg.throttleBand) brake = 1;
-    else if (car.speed < target) throttle = car.skill;
+    const over = car.speed - target;
+    if (over > cfg.throttleBand) brake = Math.min(1, (over - cfg.throttleBand) / cfg.brakeBand);
+    else if (over < 0) throttle = 1;
 
-    baseUpdate(dt, { steer, throttle, brake }, seg);
+    // Aero: ask to open in every aero zone; the shared auto-close on brake applies.
+    aero.update(dt, { want: seg.aeroZone && brake === 0, inZone: seg.aeroZone, brake });
+
+    // Battery: boost on straights when close behind a car, or when charged and the straight is long.
+    const gapS = aheadDz / Math.max(car.speed, cfg.gapMinSpeed);
+    const attack = gapS <= CONFIG.battery.overtakeGapS && toCorner > cfg.boostAttackM;
+    const spend = battery.state().charge >= cfg.boostCharge && toCorner > cfg.boostStraightM;
+    battery.update(dt, { brake, throttle, speed: car.speed, boost: throttle > 0 && (attack || spend), gapAhead: Number.isFinite(gapS) ? gapS : null });
+
+    const mods = combineMods(aero.modifiers(), battery.modifiers());
+
+    // Steering: proportional to error, plus feed-forward against centrifugal drift.
+    const speedRatio = car.speed / carCfg.maxSpeed;
+    const feedForward = (seg.curve * carCfg.centrifugal * mods.centrifugalScale * speedRatio) / (carCfg.steerRate * mods.steerScale);
+    const steer = Math.min(1, Math.max(-1, cfg.steerGain * (targetX - car.x) + feedForward));
+
+    baseUpdate(dt, { steer, throttle, brake }, seg, mods);
   };
 
   return car;
