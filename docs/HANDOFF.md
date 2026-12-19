@@ -2,6 +2,18 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · T-311 and T-204 merged
+
+**Done**
+- T-311 (Haiku): jump start on any throttle before go (`jumpThrottle` 0, strict `>`), reaction timed at `reactThrottle` 0.5, shown to 2 decimals.
+- T-204 (Sonnet): `src/input/touch.js` (`touchLayout`, `readTouch`, `createTouch`) and the touch merge in `createInput(..., touch)`. 324 tests, build passes. Merged locally, not pushed.
+
+**Next**
+- T-205 (Sonnet) is ready: overlay, tap menus, hints, `main.js` wiring. Hooks from T-204: `createTouch(canvas)` as the 4th arg to `createInput`; draw from `touchLayout(CONFIG.render)` plus `readTouch(touch.pointers(), layout)`; read `touch.taps()` once per frame for menus; `touch-action: none` on the canvas (T-206 owns the CSS, but T-205 needs it to test drags in DevTools).
+
+**Know this**
+- Subagent worktrees branch from the commit they were spawned at. Commit briefs before dispatching, or the agent will not see them (T-311 worked from the dispatch summary; T-204 fast-forwarded to main itself).
+
 ## 2026-12-19 · claude/opus (orchestrator) · Plan v1.1: start fairness and mobile controls
 
 **Done**
