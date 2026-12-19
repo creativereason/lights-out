@@ -2,6 +2,19 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · Plan v1.1: start fairness and mobile controls
+
+**Done**
+- Added T-311 (start fairness) and T-204 to T-207 (mobile) to the board, with briefs for T-311, T-204, T-205, T-206.
+- Contracts changed in `docs/ARCHITECTURE.md`: `CONFIG.start` gains `reactThrottle: 0.5` and `jumpThrottle` goes to 0 with a strict `>`; new `input/touch.js (T-204)` section and `CONFIG.input.touch` block; `input.js` ownership now T-201 then T-204; `main.js` order after v1 is T-311, T-205, T-206. `src/config.js` is not changed yet; T-311 and T-204 add their blocks.
+
+**Next**
+- Run T-311 (Haiku) and T-204 (Sonnet) in parallel worktrees. Then T-205, then T-206.
+
+**Know this**
+- T-311 comes from an outside comment on T-304: with the 0.08 pad deadzone, a trigger held at raw 0.17 reads 0.098, under the old 0.1 jump threshold. The car gets no throttle before go, so the effect was a flattered reaction time and jitter jump starts, not an early launch.
+- Steering choice for mobile: drag thumb (analog, anchor where the thumb lands). Tilt is deferred to T-207.
+
 ## 2026-12-19 · claude/opus (orchestrator) · v1 complete and live
 
 **Done**

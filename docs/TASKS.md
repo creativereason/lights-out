@@ -88,6 +88,16 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-702 | Performance pass | M | S | T-701 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-702.md`. Reviewed by Opus. Already at 60 fps headless; render about 0.8 ms per frame. Reused draw-list allocations, cached hint widths, `?perf=1` overlay. See `docs/PERF.md`. First-sight sprite rasterizing stalls up to about 150 ms early in a run |
 | T-703 | Deploy to GitHub Pages via GitHub Actions | S | XS | T-701, T-702 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-703.md`. Reviewed by Opus. `.github/workflows/deploy.yml`: test, build, deploy-pages on push to main. Pages enabled with Source GitHub Actions by the orchestrator. Subpath build checked: all 17 assets load under /lights-out/ |
 
+## v1.1: Start fairness and mobile
+
+| ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T-311 | Start fairness: jump start on any throttle (`jumpThrottle` 0, strict), reaction timed at `reactThrottle` 0.5, reaction shown to 2 decimals | S | XS | T-304 | ready |  | Brief: `docs/tasks/T-311.md`. From outside review: a trigger held at raw 0.17 reads 0.098 after the deadzone, under the old 0.1 threshold, so a pad could pre-load with no penalty and flatter its reaction time |
+| T-204 | `src/input/touch.js`: drag-thumb steering, pedals, aero, boost, pause; merged into `createInput` as `device: 'touch'` | M | M | T-201 | ready |  | Brief: `docs/tasks/T-204.md`. Contract in ARCHITECTURE `input/touch.js (T-204)`. Can run alongside T-311 (different files) |
+| T-205 | Touch overlay drawing, tap menus, touch hints, integration in `main.js` | M | M | T-204, T-311 | todo |  | Brief: `docs/tasks/T-205.md`. Owns `main.js` while running |
+| T-206 | Mobile shell: audio unlock on touch, no zoom, portrait overlay and pause, fullscreen, `touchPixelRatio` 1.5, safe areas | S | S | T-205 | todo |  | Brief: `docs/tasks/T-206.md`. Needs Brian on a real iPhone and Android phone |
+| T-207 | Optional: tilt steering (iOS permission prompt) and an auto-throttle setting | M | M | T-206 | todo |  | No brief yet. Decide after Brian plays T-206 on a phone |
+
 ## Later
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |

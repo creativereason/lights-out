@@ -151,7 +151,7 @@ Fixed-step accumulator: `update(dt)` runs at 60 Hz regardless of frame rate, `re
 New blocks in `src/config.js`. Each pure-module task adds its own block, nothing else. Names are fixed, values are starting points.
 
 ```js
-start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0.1, jumpPenaltyS: 5 },
+start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0, reactThrottle: 0.5, jumpPenaltyS: 5 }, // T-311
 props: {
   seed: 1301, minOffset: 1.3, margin: 0.15,
   // heightM and widthM are world meters. hitWidth is in road half-widths, 0 means no hit box.
@@ -195,7 +195,7 @@ export function createStart(config = CONFIG.start, rng = Math.random) // returns
 // }
 ```
 
-Phases: `'idle'` (grid, nothing lit, waits for the first `update`), `'lights'` (one more light each `lightInterval` seconds, up to `lights`), `'hold'` (all lit, waits a random time in `[holdMin, holdMax]` drawn once from `rng`), `'go'` (lights out). `lightsOn` is `0..lights`. In `'go'`, `reaction` is the seconds from lights out to the first step with `throttle >= jumpThrottle`, or `null` until then. If `throttle >= jumpThrottle` on any step before `'go'`, `jumpStart` becomes true for good, `penalty` becomes `jumpPenaltyS`, and the sequence still finishes. `penalty` is 0 otherwise. Pure logic: no DOM, no timers, no `Math.random` except as the default `rng`.
+Phases: `'idle'` (grid, nothing lit, waits for the first `update`), `'lights'` (one more light each `lightInterval` seconds, up to `lights`), `'hold'` (all lit, waits a random time in `[holdMin, holdMax]` drawn once from `rng`), `'go'` (lights out). `lightsOn` is `0..lights`. In `'go'`, `reaction` is the seconds from lights out to the first step with `throttle >= reactThrottle`, or `null` until then. If `throttle > jumpThrottle` on any step before `'go'` (with `jumpThrottle` 0: any throttle past the input deadzone, so a partly held trigger counts), `jumpStart` becomes true for good, `penalty` becomes `jumpPenaltyS`, and the sequence still finishes. `penalty` is 0 otherwise. Two thresholds on purpose (T-311): the jump check catches any pre-load, and reaction is timed to a committed press, so an analog trigger held just under a single threshold cannot flatter the reaction time or dodge the penalty. Reaction is quantized to the fixed step, so it is shown to two decimals. Pure logic: no DOM, no timers, no `Math.random` except as the default `rng`.
 
 ## game/props.js (T-301)
 
@@ -281,9 +281,9 @@ These contracts cover everything left for v1. Config blocks and theme keys for a
 
 ### Who edits what
 
-- `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
+- `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. After v1: T-311 (one line, reaction format), then T-205, then T-206. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
 - `src/game/car.js`: T-401 only.
-- `src/input/input.js`: T-201 only.
+- `src/input/input.js`: T-201, then T-204 (touch merge).
 - `src/theme/broadcast.js`: keys are pre-added; T-505 changes values and swaps hard-coded colors for theme keys in the hud and ui modules.
 - Every other new file has one owning task, named in its section.
 - Pure logic modules (`aero`, `battery`, `session`, `finish`, `gamepad` parsing, `hud/format`, `hud/events`, `hud/lowerthirds`, `ui/screens`, `ui/settings` logic) import no DOM, canvas, `window`, `navigator`, `performance.now` or `Math.random`. They are tested in Vitest with plain objects. Drawing modules take a `ctx` and are checked by eye.
@@ -455,6 +455,25 @@ export function drawResultsCard(ctx, viewport, theme, rows, { title, hint }) // 
 
 Row builders are pure and tested. `timeText` uses `formatTime` from `hud/format.js` and a gap form for results (`+3.214`). A row with `finished` false shows `DNF`. The cards draw on the same canvas over a dimmed frame.
 
+### input/touch.js (T-204)
+
+```js
+export function touchLayout(viewport, config = CONFIG.input.touch) // pure
+// -> { steer: Rect, throttle: Rect, brake: Rect, aero: Rect, boost: Rect, pause: Rect }   Rect: { x, y, w, h } in canvas px
+export function readTouch(pointers, layout, config = CONFIG.input.touch) // pure
+// pointers: Array<{ id, x, y, startX, startY }> in canvas px, the touches down right now
+// -> { steer: -1..1, throttle: 0|1, brake: 0|1, buttons: { aero, boost, pause } }  buttons are booleans (held)
+export function createTouch(canvas, config = CONFIG.input.touch) // DOM wrapper
+// -> { pointers(), used, dispose() }
+//    pointers() returns the current touch list in canvas px (client coords scaled by canvas.getBoundingClientRect to render size)
+//    used is true once any pointerdown with pointerType 'touch' has happened
+//    pressed taps: taps(), which returns and clears [{ x, y }] for touches that ended within tapMaxS and tapMaxPx of their start
+```
+
+Steering is a drag thumb: a touch that **starts** inside `steer` owns steering until it lifts; `steer = clamp((x - startX) / steerRadius, -1, 1)`, 0 inside `steerDeadzone` (as a fraction of `steerRadius`, rescaled like the pad deadzone). A touch is assigned to the zone it started in and keeps it while it moves. Throttle and brake are 1 while a touch that started in their rect is down. Two touches in `steer` use the first.
+
+`createInput(target, config, getPads, touch = null)` gains a 4th argument. `device` becomes `'keyboard' | 'pad' | 'touch'`. Last used wins: a touch sets `'touch'`, a key down sets `'keyboard'`, a pad reading past its deadzone or a button press sets `'pad'`. When `device` is `'touch'`, touch owns steer, throttle and brake. Touch `aero` toggles on press, `boost` is held, `pause` feeds `pressed('pause')`. Menu taps are not `Input`'s job: `main.js` reads `touch.taps()` and hit-tests them against screen row rects (T-205).
+
 ### ui/controls.js (T-202)
 
 ```js
@@ -530,6 +549,16 @@ input: { // extends the existing keys
     triggerThrottle: 7, triggerBrake: 6, // standard mapping: button.value
     buttons: { aero: 2, boost: 5, pause: 9, confirm: 0, back: 1, controls: 8, up: 12, down: 13, left: 14, right: 15 },
     labels: { aero: 'X', boost: 'RB', pause: 'Start', confirm: 'A', back: 'B', controls: 'Back', throttle: 'RT', brake: 'LT', steer: 'Left stick' },
+  },
+  touch: { // T-204; rects in 960x540 canvas px
+    steerRadius: 70, steerDeadzone: 0.08, tapMaxS: 0.3, tapMaxPx: 16,
+    zones: {
+      steer: { x: 0, y: 140, w: 400, h: 400 },
+      brake: { x: 700, y: 380, w: 110, h: 150 }, throttle: { x: 830, y: 330, w: 120, h: 200 },
+      aero: { x: 840, y: 240, w: 100, h: 70 }, boost: { x: 720, y: 280, w: 90, h: 70 },
+      pause: { x: 900, y: 12, w: 48, h: 48 },
+    },
+    alpha: 0.28, activeAlpha: 0.55,
   },
 },
 session: {
