@@ -168,7 +168,7 @@ export const CONFIG = {
     aeroBarScale: 0.5, // aero bar height as a fraction of barHeight
   },
   tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
-  lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
+  lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 36, width: 360, height: 56 },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
     referenceLapS: 72.5, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
@@ -179,6 +179,17 @@ export const CONFIG = {
     storageKey: 'lights-out.settings.v1',
     laps: { min: 1, max: 5, default: 3 },
     difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
+  },
+  // T-506: weekend flow in main.js and the speed readout in hud/hud.js.
+  readout: { pad: 16, speedSize: 34, unitSize: 13, unitGap: 40, lapSize: 16 },
+  weekend: {
+    hintSize: 13, hintLeft: 16, hintBottom: 12, // control hint line, px
+    qualiBannerY: 20, qualiBannerW: 500, qualiBannerH: 78, qualiTitleSize: 20, qualiTextSize: 15, // qualifying banner, px
+    gridTitle: 'Starting grid', gridHint: 'Enter to start the race',
+    resultsTitle: 'Results', resultsHint: 'Enter to race again',
+    debugQualiOffsetS: 0.4, // ?stage=grid gives the player this much over the reference lap
+    debugMaxRaceS: 600, // ?stage=finish and later fast-forward at most this long
+    debugAfterPhaseS: 1, // ?stage=cut|parc lands this far into that phase
   },
   screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
 

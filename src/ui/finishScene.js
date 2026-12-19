@@ -3,6 +3,7 @@
 
 import { CONFIG } from '../config.js';
 import { drawSprite } from '../engine/sprites.js';
+import { formatTime } from '../hud/format.js';
 
 const CAR_ASPECT = 240 / 72; // side sprites: viewBox 240 x 72
 // Layout numbers live in CONFIG.finishScene (T-505). Shade overlays are drawn as rgba(r,g,b,a) from these RGB triples.
@@ -16,11 +17,7 @@ function easeOut(p) {
 }
 
 function formatTimeText(time) {
-  if (typeof time === 'string') return time;
-  if (!Number.isFinite(time)) return '--:--.---';
-  const m = Math.floor(time / 60);
-  const s = time - m * 60;
-  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
+  return typeof time === 'string' ? time : formatTime(time);
 }
 
 export function drawChequeredFlag(ctx, viewport, theme, progress) {
