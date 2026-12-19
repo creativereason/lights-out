@@ -32,11 +32,12 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-301 | Place props from `valle.json`, tune offsets, add hit boxes | C | M | T-110 | todo | | |
-| T-302 | `src/game/ai.js`: racing line, pace from `apex_kmh`, overtaking | H | L | T-110 | todo | | |
-| T-303 | Car-to-car and prop collisions, spin-out | M | M | T-301, T-302, T-111 | todo | | Off-track slowdown and reset are T-111. AI uses that same rule. Do not invent a second one here. |
-| T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | todo | | |
-| T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | todo | | |
+| T-301 | Place props from `valle.json`, tune offsets, add hit boxes | M | M | T-110 | todo | | Brief: `docs/tasks/T-301.md`. |
+| T-302 | `src/game/ai.js`: racing line, pace from `apex_kmh`, overtaking | M | M | T-110 | todo | | Brief: `docs/tasks/T-302.md`. |
+| T-303 | Car-to-car and prop collisions, spin-out | M | M | T-301, T-302, T-111 | todo | | Off-track slowdown and reset are T-111. AI uses that same rule. Do not invent a second one here. Brief: `docs/tasks/T-303.md`. |
+| T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | todo | | Brief: `docs/tasks/T-304.md`. |
+| T-305 | `src/game/race.js`: laps, positions, intervals, results data | M | M | T-302 | todo | | Brief: `docs/tasks/T-305.md`. |
+| T-306 | M3 integration: lights, AI field, props, collisions, race and text HUD in `src/main.js` | M | M | T-301, T-302, T-303, T-304, T-305 | todo | | Brief: `docs/tasks/T-306.md`. Only this task edits `src/main.js`. |
 
 ## Phase 3: F1 layer (M4)
 

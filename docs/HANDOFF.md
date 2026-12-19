@@ -2,6 +2,12 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-18 · claude/sonnet · M3 contracts and briefs
+
+- `docs/ARCHITECTURE.md` now has M3 config blocks and contracts for `game/start.js`, `game/props.js`, `game/ai.js`, `game/race.js`, `game/collisions.js`.
+- Briefs: `docs/tasks/T-301.md` to `T-306.md`. T-306 (new) wires everything into `src/main.js`. Only T-306 edits `main.js`.
+- T-301, T-302 tiers changed to M. T-301, T-302, T-304 can start after T-110; T-303 needs T-301 and T-302 code; T-305 needs only the contract.
+
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
 **Merged**
