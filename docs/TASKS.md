@@ -32,7 +32,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-301 | Place props from `valle.json`, tune offsets, add hit boxes | M | M | T-110 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-301.md`. |
+| T-301 | Place props from `valle.json`, tune offsets, add hit boxes | M | M | T-110 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-301.md`. Reviewed by Opus. `placeProps` with seeded jitter, kerb clearance from sprite width. Sizes and offsets not checked in a browser yet; T-306 checks them when it draws props |
 | T-302 | `src/game/ai.js`: racing line, pace from `apex_kmh`, overtaking | M | M | T-110 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-302.md`. |
 | T-303 | Car-to-car and prop collisions, spin-out | M | M | T-301, T-302, T-111 | todo | | Off-track slowdown and reset are T-111. AI uses that same rule. Do not invent a second one here. Brief: `docs/tasks/T-303.md`. |
 | T-304 | Lights-out start: five lights, random delay, jump-start penalty, reaction time | S | S | T-110 | in-progress | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-304.md`. |
