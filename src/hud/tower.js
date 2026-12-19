@@ -6,6 +6,21 @@ function roundRect(ctx, x, y, w, h, r) {
   else ctx.rect(x, y, w, h);
 }
 
+// Touch variants of the tower and lower-third configs (T-208).
+export function towerConfig() {
+  return { ...CONFIG.tower, ...CONFIG.hudTouch.tower };
+}
+export function lowerThirdConfig() {
+  return { ...CONFIG.lowerThirds, ...CONFIG.hudTouch.lowerThirds };
+}
+// Tower panel rect for `n` shown rows, and the lower third panel rect (at rest, slide = 1).
+export function towerRect(n, config = CONFIG.tower) {
+  return { x: config.x, y: config.y, w: config.width, h: config.rowHeight * Math.min(n, config.rows) + 8 };
+}
+export function lowerThirdRect(viewport, config = CONFIG.lowerThirds) {
+  return { x: config.x, y: viewport.height - config.bottom - config.height, w: config.width, h: config.height };
+}
+
 export function drawTower(ctx, viewport, theme, rows, config = CONFIG.tower) {
   const h = theme.hud;
   let shown = rows.slice(0, config.rows);

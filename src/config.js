@@ -213,6 +213,14 @@ export const CONFIG = {
   },
   tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
   lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 36, width: 360, height: 56 },
+  // T-208: HUD positions on a touch device, clear of the T-204 touch zones (960x540 canvas px). Keyboard and pad keep the blocks above.
+  hudTouch: {
+    meters: { right: 72, top: 100 }, // meter column right edge sits `right` px in from the canvas edge; top of the aero meter
+    readout: { right: 72 }, // speed panel right edge inset, left of the pause button
+    tower: { y: 10, rows: 5 }, // five rows end above the steer zone (y 140)
+    lowerThirds: { x: 410, width: 280, bottom: 70 }, // between the steer zone (x 400) and the brake pedal (x 700), above y 470
+    qualiSkipText: 'Tap here to skip (no time)',
+  },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
     referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 recalibrated it
