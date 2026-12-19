@@ -84,7 +84,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T-701 | Title screen and settings | M | M | T-201, T-202, T-506 | todo |  | Brief: `docs/tasks/T-701.md`. Screen state machine, title, settings, controls and pause overlays |
+| T-701 | Title screen and settings | M | M | T-201, T-202, T-506 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-701.md`. Screen state machine, title, settings, controls and pause overlays |
 | T-702 | Performance pass | M | S | T-701 | todo |  | Brief: `docs/tasks/T-702.md`. Writes `docs/PERF.md` |
 | T-703 | Deploy to GitHub Pages via GitHub Actions | S | XS | T-701, T-702 | todo |  | Brief: `docs/tasks/T-703.md`. Brian enables Pages (Source: GitHub Actions) |
 

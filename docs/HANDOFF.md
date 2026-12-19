@@ -31,7 +31,8 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - Wave A merged: T-402, T-201, T-501, T-502, T-504, T-403, T-202, T-503, plus T-307. 224 tests. T-307 and T-504 both created `game/finish.js`; the orchestrator merged them into one module.
 - Merged: T-401 aero, T-308 grandstands (side-on walls), T-505 theme, T-309 sounds. 266 tests.
 - Merged: T-404 M4 integration and T-310 braking (lift-off 15 m/s² at top speed, brake 47). `meters.showKeyHint` false: the full hint line names every key. `session.referenceLapS` 72.5 after the drag change. 269 tests.
-- Now running: T-506 M5 weekend integration (Sonnet). Next: T-701 screens, T-702 perf, T-703 deploy.
+- Merged: T-506 weekend: qualifying, grid card, race with tower and lower thirds, flag, side cut, parc fermé, results, Enter to race again. Debug `?skipq=1`, `?qff=`, `?stage=grid|flag|cut|parc|results`. Headless screenshots with sprites need the CDP script the T-506 agent wrote (scratchpad `cdp.mjs`, not committed).
+- Now running: T-701 title, settings and screen flow (Sonnet), with readability fixes for the speed readout and hint line. Next: T-702 perf, T-703 deploy.
 - Brian playtest feedback: grandstands look wrong when driving past (T-308, after T-307), and the start needs sound (T-309, Haiku, hooked in by T-404).
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
