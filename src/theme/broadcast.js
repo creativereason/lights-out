@@ -13,6 +13,18 @@ export const BROADCAST = {
     kerb: { light: '#FFFFFF', dark: '#D94545' },
     edgeLine: '#FFFFFF',
   },
+  // Side-on trackside solids (T-313): grandstand structure and hoarding boxes. Flat shades, lit from the road side.
+  trackside: {
+    standBase: '#B9C2CE', // under the crowd texture, and the rake while its texture rasterizes
+    standFascia: '#C4CCD7',
+    roofShade: 'rgba(20, 26, 34, 0.22)', // upper rake under the roof
+    crowdShirts: ['#D64545', '#F2F2F2', '#2F6FE4', '#E8B53A', '#1FA39A', '#E9803A', '#2A3039'],
+    crowdHeads: ['#E8C7A6', '#C99A74', '#8A5E3C', '#F0D9C0', '#3A2A20'],
+    crowdStep: '#9AA4B2', // concrete step line at the front of each row
+    standCap: '#8A94A2', standCapEdge: '#6E7886', // camera-facing end wall and its rake edge
+    roofUnder: '#4E5663', roofEdge: '#7D8796', roofTop: '#A3ACB8', post: '#5A6370',
+    hoardingBoard: '#0D1117', hoardingCap: '#2A3039', hoardingTop: '#3A424E',
+  },
   // Broadcast HUD panels and type (T-502, T-505).
   hud: {
     panel: 'rgba(13, 17, 23, 0.78)', panelEdge: '#2A3340', text: '#E6EFF6', textDim: '#9AA8B6',

@@ -223,6 +223,23 @@ Reads `track.props` from `valle.json`. Each prop has `sprite`, `at_m`, `side` (`
 
 Drawing (T-306): for each `Projected` `p` from `renderRoad`, far to near, draw every entry in `p.segment.sprites` with `drawSprite` at `x = p.screenX + offset * p.screenW`, `y = p.screenY`, `height = heightM * scale * p.scale * viewport.width / 2`. Clip each draw to `y < p.clipY` (`ctx.save(); ctx.beginPath(); ctx.rect(0, 0, viewport.width, p.clipY); ctx.clip(); ... ctx.restore()`) so props behind a crest peek over it. Skip entries when `height` is below 2 px.
 
+## engine/sideOn.js (T-313)
+
+```js
+export function drawSideOn(ctx, s, d, view) // s: a side-on segment.sprites entry; d: meters from the camera to its centre (signed)
+// view: { segments, camera, viewport, byIndex, theme }. byIndex maps segment index to renderRoad's Projected (crest clip).
+// Pure helpers, tested: sampleDepths, stripCount, sideOnLayout, uAt, postRanges.
+```
+
+Stands and hoardings (`sideOn: true` in `CONFIG.props.sprites`) are drawn as flat-shaded solids parallel to the road. `main.js` `drawScene` calls `drawSideOn` in its far-to-near item order.
+
+- Depth samples: `projectAhead` per sample, spaced evenly in 1/depth (about `stripPx` apart on screen, `minStrips` to `maxStrips`). The near end is trimmed by bisection to where the prop leaves the screen. At a sample, any point is `x = screenX + (offset - camera.x) * screenW`, `y = screenY - heightM * scale * width / 2`, so every edge comes from the same samples.
+- Stand (`stand` block): fascia (sponsor band from `grandstand.svg`), raked seating face (procedural crowd texture), roof posts, roof slab (underside or top, front edge), and the end cap at the near end when it faces the camera. Hoarding (`box` block): end cap, top when the camera is above it, and the sprite on the road face.
+- Textures: each sample interval is split in 1/depth until perspective error is under `texTolPx` (`crowdTolPx` for the crowd); each sub-strip is two triangles filled with the image as a pattern under the triangle's exact affine map.
+- A stand on the inside of a bend can turn its back to the camera. Then it is drawn interval by interval, far to near, flat shaded, showing the back wall where it faces the camera.
+- Crest clipping: when a sample's `clipY` is above its ground line, everything is clipped to a stepped line through the samples' `clipY`.
+- Colours: `BROADCAST.trackside`. `sideOnStrips` in `game/props.js` is no longer used by the renderer; it stays for its tests.
+
 ## game/ai.js (T-302)
 
 ```js
