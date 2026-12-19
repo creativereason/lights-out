@@ -178,20 +178,27 @@ export const CONFIG = {
   settings: {
     storageKey: 'lights-out.settings.v1',
     laps: { min: 1, max: 5, default: 3 },
+    sound: { default: true },
     difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
   },
   // T-506: weekend flow in main.js and the speed readout in hud/hud.js.
-  readout: { pad: 16, speedSize: 34, unitSize: 13, unitGap: 40, lapSize: 16 },
+  readout: { pad: 16, speedSize: 34, unitSize: 13, unitGap: 40, lapSize: 16, panelWidth: 150, panelPad: 10, panelLapRow: 22 },
   weekend: {
-    hintSize: 13, hintLeft: 16, hintBottom: 12, // control hint line, px
+    hintSize: 13, hintLeft: 16, hintBottom: 12, hintPadX: 8, hintPadY: 5, // control hint line, px
     qualiBannerY: 20, qualiBannerW: 500, qualiBannerH: 78, qualiTitleSize: 20, qualiTextSize: 15, // qualifying banner, px
     gridTitle: 'Starting grid', gridHint: 'Enter to start the race',
-    resultsTitle: 'Results', resultsHint: 'Enter to race again',
+    resultsTitle: 'Results', resultsHint: 'Enter to race again · Backspace for title',
     debugQualiOffsetS: 0.4, // ?stage=grid gives the player this much over the reference lap
     debugMaxRaceS: 600, // ?stage=finish and later fast-forward at most this long
     debugAfterPhaseS: 1, // ?stage=cut|parc lands this far into that phase
   },
-  screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
+  screens: {
+    fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40,
+    menuPad: 16, menuFontSize: 18, menuTitleSize: 22, hintSize: 13, // menu panel, px
+    titleText: 'LIGHTS OUT', subtitleText: 'Valle Grand Prix', titleSize: 72, titleY: 150, titleRuleW: 220, subtitleSize: 20, // px
+    titleDimTop: 0.4, titleDimBottom: 0.55, menuTop: 230, pressSize: 18, pressGap: 28,
+    cruiseMps: 40, // title backdrop drift speed
+  },
 
   // Start-lights sound (T-309). Web Audio synth, no files. Peak gain is volume.
   audio: {

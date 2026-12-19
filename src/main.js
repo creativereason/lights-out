@@ -1,6 +1,5 @@
 // Boot: load Valle, sprites and input, then run the race weekend (T-108, M1; T-506, M5).
-// Stages: quali -> grid -> race -> finish -> results. The stage code lives in one block (see "Weekend stages")
-// so T-701 can swap it for createScreens().
+// Screens (ui/screens.js): title -> quali -> grid -> race -> finish -> results, with controls, settings and pause overlays.
 
 import { CONFIG } from './config.js';
 import valle from './data/tracks/valle.json';
@@ -30,6 +29,11 @@ import { resolveCollisions } from './game/collisions.js';
 import { gridCardRows, resultsCardRows, drawGridCard, drawResultsCard } from './ui/cards.js';
 import { drawChequeredFlag, drawSideCut, drawParcFerme } from './ui/finishScene.js';
 import { BROADCAST } from './theme/broadcast.js';
+import { createScreens } from './ui/screens.js';
+import { createMenu } from './ui/screens.js';
+import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings } from './ui/settings.js';
+import { drawTitle } from './ui/title.js';
+import { controlsRows, drawControlsScreen } from './ui/controls.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -40,7 +44,7 @@ const viewport = { width: CONFIG.render.width, height: CONFIG.render.height };
 const segments = buildSegments(valle);
 placeProps(segments, valle);
 const sideOnProps = segments.flatMap((seg) => (seg.sprites ?? []).filter((sp) => sp.sideOn)); // drawn as walls, see drawSideOn
-const pace = buildPaceMap(valle, segments);
+let pace = buildPaceMap(valle, segments);
 const lapLength = valle.length_m;
 const segLen = lapLength / segments.length;
 const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.teams[0];
@@ -58,9 +62,37 @@ const dbgRace = params.get('skipq') === '1' || params.has('ff') || params.get('g
 const dbgAero = params.get('aero') === '1';
 const dbgBoost = params.get('boost') === '1';
 
+// Any debug parameter bypasses the title screen. ?title=1 forces it.
+const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'aero', 'boost', 'freeze'];
+const bypassTitle = DEBUG_KEYS.some((k) => params.has(k)) && params.get('title') !== '1';
+const initialScreen = !bypassTitle ? 'title' : dbgStage === 'grid' ? 'grid' : dbgRace ? 'race' : 'quali';
+const screens = createScreens(initialScreen);
+const screenName = () => screens.state().screen;
+const overlayName = () => screens.state().overlay;
+const storage = (() => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+})();
+let settings = loadSettings(storage);
+let aiCfg = aiConfigFor(settings);
+let settingsMenuModel = null;
+const titleMenu = createMenu([
+  { id: 'race', label: 'Race', kind: 'action' },
+  { id: 'settings', label: 'Settings', kind: 'action' },
+  { id: 'controls', label: 'Controls', kind: 'action' },
+]);
+
 const input = createInput(window);
 const startSound = createStartSound();
 const impactSound = createImpactSound();
+function applySound() {
+  startSound.setMuted(!settings.sound);
+  impactSound.setMuted(!settings.sound);
+}
+applySound();
 const weekend = createWeekend(teams.teams);
 const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
 const backdrop = createBackdrop(valle.backdrop, valle.backdrop.parallax);
@@ -84,7 +116,6 @@ let parked = new Set(); // ids of cars on cooldown autopilot
 let penaltyApplied = false;
 let raceStarted = false;
 let goTime = 0;
-let paused = false;
 let spritesReady = false;
 
 function wrapLap(z) {
@@ -92,11 +123,10 @@ function wrapLap(z) {
   return m < 0 ? m + lapLength : m;
 }
 
-// ---- Weekend stages: 'quali' | 'grid' | 'race' | 'finish' | 'results' ----
-let stage = 'quali';
+// ---- Weekend stages live in `screens` ----
 
 function makeCar() {
-  const c = debugAuto ? createAiCar(playerTeam, 0) : createPlayerCar();
+  const c = debugAuto ? createAiCar(playerTeam, 0, aiCfg) : createPlayerCar();
   c.id = playerTeam.id;
   return c;
 }
@@ -104,7 +134,6 @@ function makeCar() {
 function resetSession() {
   aero = createAero();
   battery = createBattery();
-  paused = false;
   prevRace = null;
   lowerThirds = createLowerThirds();
   finish = createFinish();
@@ -123,7 +152,6 @@ function beginQuali() {
   car.speed = s.speed;
   quali = createQualifying(lapLength);
   quali.start();
-  stage = 'quali';
   syncCamera();
 }
 
@@ -147,6 +175,8 @@ function buildRace(slots) {
   resetSession();
   car = makeCar();
   aiCars = [];
+  aiCfg = aiConfigFor(settings);
+  pace = buildPaceMap(valle, segments, aiCfg);
   const entries = [];
   slots.forEach((row, slot) => {
     const g = gridPosition(slot, lapLength);
@@ -155,7 +185,7 @@ function buildRace(slots) {
       car.x = g.x;
       entries.push({ id: car.id, name: 'You', team: playerTeam, isPlayer: true });
     } else {
-      const ai = createAiCar(row.team, row.opponentIndex);
+      const ai = createAiCar(row.team, row.opponentIndex, aiCfg);
       ai.z = g.z;
       ai.x = g.x;
       aiCars.push(ai);
@@ -163,7 +193,7 @@ function buildRace(slots) {
     }
   });
   allCars = [car, ...aiCars];
-  race = createRace(entries, lapLength);
+  race = createRace(entries, lapLength, { ...CONFIG.race, laps: settings.laps });
   start = createStart();
   startSound.update(start.state()); // re-arms the cues
   playerFinishedAt = null;
@@ -180,12 +210,12 @@ function gridSlots() {
 
 function enterGrid() {
   buildRace(gridSlots());
-  stage = 'grid';
+  screens.send('qualiDone');
 }
 
 function startRace() {
   if (!race) buildRace(gridSlots());
-  stage = 'race';
+  screens.send('go');
 }
 
 function syncCamera() {
@@ -215,9 +245,9 @@ function afterRaceUpdate() {
       if (ai) ai.skill = CONFIG.race.cooldownSkill;
     }
   }
-  if (stage === 'race' && rs.phase === 'over') {
+  if (screenName() === 'race' && rs.phase === 'over') {
     finish.start(playerRow().position);
-    stage = 'finish';
+    screens.send('raceOver');
   }
 }
 
@@ -256,7 +286,7 @@ function stepQuali(dt, ctrl, confirm) {
 }
 
 function stepRace(dt, ctrl) {
-  const racing = stage === 'race';
+  const racing = screenName() === 'race';
   if (racing) start.update(dt, ctrl.throttle);
   const st = start.state();
   const go = st.phase === 'go';
@@ -289,7 +319,7 @@ function stepRace(dt, ctrl) {
 
 // Advance the weekend one fixed step. `confirm` is a fresh Enter press.
 function tick(dt, ctrl, confirm) {
-  switch (stage) {
+  switch (screenName()) {
     case 'quali':
       stepQuali(dt, ctrl, confirm);
       break;
@@ -305,12 +335,13 @@ function tick(dt, ctrl, confirm) {
       finish.update(dt);
       if (finish.state().phase === 'done' && raceIsOver()) {
         resultsRows = resultsCardRows(withColor(race.results()));
-        stage = 'results';
+        screens.send('finishDone');
       }
       break;
     case 'results':
       if (confirm) {
         weekend.reset();
+        screens.send('restart');
         beginQuali();
       }
       break;
@@ -318,11 +349,80 @@ function tick(dt, ctrl, confirm) {
   }
 }
 
+function menuInput(menu) {
+  if (input.pressed('up')) menu.move(-1);
+  if (input.pressed('down')) menu.move(1);
+  if (input.pressed('left')) menu.change(-1);
+  if (input.pressed('right')) menu.change(1);
+}
+
+function closeSettings() {
+  settings = settingsFromMenu(settingsMenuModel);
+  saveSettings(storage, settings);
+  applySound();
+  screens.send('back');
+}
+
+function startFromTitle() {
+  weekend.reset();
+  screens.send('start');
+  beginQuali();
+}
+
+function openSettings() {
+  settingsMenuModel = settingsMenu(settings);
+  screens.send('openSettings');
+}
+
 function update(dt) {
   input.update(dt);
-  if (input.pressed('pause') && (stage === 'quali' || stage === 'race')) paused = !paused;
-  if (paused) return;
-  tick(dt, input.state, input.pressed('confirm'));
+  const { screen, overlay } = screens.state();
+  if (overlay === 'settings') {
+    menuInput(settingsMenuModel);
+    settings = settingsFromMenu(settingsMenuModel);
+    applySound();
+    if (input.pressed('back') || input.pressed('pause') || (input.pressed('confirm') && settingsMenuModel.activate() === 'back')) closeSettings();
+    return;
+  }
+  if (overlay === 'controls') {
+    if (['back', 'controls', 'pause', 'confirm'].some((a) => input.pressed(a))) screens.send('back');
+    return;
+  }
+  if (overlay === 'pause') {
+    if (input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
+    return;
+  }
+  if (screen === 'title') {
+    camera.z = wrapLap(camera.z + CONFIG.screens.cruiseMps * dt);
+    car.z = wrapLap(camera.z + CONFIG.car.cameraLead);
+    backdrop.update(findSegment(segments, camera.z).curve * (CONFIG.screens.cruiseMps * dt) / CONFIG.road.segmentLength);
+    menuInput(titleMenu);
+    if (input.pressed('controls')) screens.send('openControls');
+    if (input.pressed('confirm')) {
+      const id = titleMenu.activate();
+      if (id === 'race') startFromTitle();
+      else if (id === 'settings') openSettings();
+      else if (id === 'controls') screens.send('openControls');
+    }
+    return;
+  }
+  if (screen === 'quali' || screen === 'race') {
+    if (input.pressed('pause')) {
+      screens.send('pause');
+      return;
+    }
+    if (input.pressed('controls')) {
+      screens.send('openControls');
+      return;
+    }
+  }
+  const confirm = input.pressed('confirm');
+  if (screen === 'finish' && input.pressed('back')) finish.skip();
+  if (screen === 'results' && input.pressed('back')) {
+    screens.send('toTitle');
+    return;
+  }
+  tick(dt, input.state, confirm);
 }
 
 window.addEventListener('keydown', () => {
@@ -357,10 +457,12 @@ function drawHintLine(text) {
   ctx.font = `${w.hintSize}px ${BROADCAST.hud.fontFamily}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = BROADCAST.hud.shadow;
-  ctx.fillText(text, w.hintLeft + 1, viewport.height - w.hintBottom + 1);
-  ctx.fillStyle = BROADCAST.hud.textDim;
-  ctx.fillText(text, w.hintLeft, viewport.height - w.hintBottom);
+  const base = viewport.height - w.hintBottom;
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = BROADCAST.hud.panel;
+  ctx.fillRect(w.hintLeft - w.hintPadX, base - w.hintSize - w.hintPadY, tw + w.hintPadX * 2, w.hintSize + w.hintPadY * 2 + 2);
+  ctx.fillStyle = BROADCAST.hud.text;
+  ctx.fillText(text, w.hintLeft, base);
   ctx.restore();
 }
 
@@ -394,7 +496,7 @@ function drawQualiBanner() {
 function drawBroadcastHud() {
   const rs = race ? race.state() : null;
   const me = rs?.cars.find((c) => c.isPlayer);
-  const racing = stage === 'race' || stage === 'finish' || stage === 'results';
+  const racing = screenName() === 'race' || screenName() === 'finish' || screenName() === 'results';
   const qs = quali?.state();
   drawHud(ctx, viewport, BROADCAST, {
     race: rs,
@@ -405,21 +507,21 @@ function drawBroadcastHud() {
     device: input.state.device ?? 'keyboard',
     lowerThird: racing ? lowerThirds.current() : null,
     speed: car.speed * 3.6,
-    lapTime: stage === 'quali' ? qs.lapTime : me?.lapTime ?? null,
-    showTower: racing,
-    showLights: stage === 'race' && start.state().phase !== 'go',
+    lapTime: screenName() === 'quali' ? qs.lapTime : me?.lapTime ?? null,
+    showTower: racing && !(screenName() === 'finish' && finish.state().phase === 'flag'),
+    showLights: screenName() === 'race' && start.state().phase !== 'go',
   }, nowS);
   const st = start.state();
   const lh = CONFIG.hud.lineHeight;
   ctx.font = `${CONFIG.hud.fontSize}px ${CONFIG.hud.fontFamily}`;
-  if (stage === 'race' && st.reaction != null && goTime < CONFIG.hud.reactionShowS) {
+  if (screenName() === 'race' && st.reaction != null && goTime < CONFIG.hud.reactionShowS) {
     drawText([`Reaction ${st.reaction.toFixed(3)}s`], viewport.width / 2, 86, lh, 'center');
   }
-  if (stage === 'race' && st.jumpStart) {
+  if (screenName() === 'race' && st.jumpStart) {
     drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 108, lh, 'center');
   }
-  if (stage === 'quali') drawQualiBanner();
-  drawHintLine(paused ? 'Paused  Esc or P to resume' : stage === 'finish' || stage === 'results' ? 'Enter to skip' : controlsHint());
+  if (screenName() === 'quali') drawQualiBanner();
+  drawHintLine(screenName() === 'finish' || screenName() === 'results' ? 'Enter to skip' : controlsHint() + ' · C controls');
 }
 
 function lerp(a, b, t) {
@@ -588,6 +690,19 @@ function drawWorld() {
   drawScene(projected);
 }
 
+function drawOverlay() {
+  const overlay = overlayName();
+  if (overlay === 'settings') {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.fillRect(0, 0, viewport.width, viewport.height);
+    drawSettings(ctx, viewport, BROADCAST, settingsMenuModel, input.state.device);
+  } else if (overlay === 'controls') {
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Controls', hint: 'C or Esc to close' });
+  } else if (overlay === 'pause') {
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: 'Esc or P to resume' });
+  }
+}
+
 function render() {
   if (!spritesReady) {
     ctx.fillStyle = CONFIG.hud.shadow;
@@ -602,11 +717,11 @@ function render() {
   nowS = performance.now() / 1000;
   const w = CONFIG.weekend;
   const fs = finish.state();
-  if (stage === 'finish' && fs.phase === 'cut') {
+  if (screenName() === 'finish' && fs.phase === 'cut') {
     drawSideCut(ctx, viewport, BROADCAST, fs.progress, { color: playerTeam.color, open: aero.state().open });
     return;
   }
-  if (stage === 'finish' && fs.phase === 'parc') {
+  if (screenName() === 'finish' && fs.phase === 'parc') {
     const me = race.results().find((r) => r.isPlayer);
     drawParcFerme(ctx, viewport, BROADCAST, fs.progress, {
       position: fs.position, name: playerTeam.name, time: me?.finished ? formatTime(me.totalTime) : '--:--.---', color: playerTeam.color,
@@ -614,19 +729,31 @@ function render() {
     return;
   }
   drawWorld();
-  if (stage !== 'grid' && stage !== 'results') drawBroadcastHud();
-  if (stage === 'finish' && fs.phase === 'flag') drawChequeredFlag(ctx, viewport, BROADCAST, fs.progress);
-  if (stage === 'grid') {
+  if (screenName() === 'title') {
+    if (overlayName() === null) drawTitle(ctx, viewport, BROADCAST, titleMenu, nowS, input.state.device);
+    drawOverlay();
+    return;
+  }
+  if (screenName() !== 'grid' && screenName() !== 'results') drawBroadcastHud();
+  if (screenName() === 'finish' && fs.phase === 'flag') drawChequeredFlag(ctx, viewport, BROADCAST, fs.progress);
+  if (screenName() === 'grid') {
     const rows = gridCardRows(withColor(gridSlots()));
     const slot = weekend.playerSlot() ?? CONFIG.race.playerSlot;
     const mine = weekend.grid()?.[slot]?.time;
     const info = mine == null ? 'No qualifying time' : `Your lap ${formatTime(mine)}`;
     drawGridCard(ctx, viewport, BROADCAST, rows, { title: w.gridTitle, hint: `${info} · starting P${slot + 1} · ${w.gridHint}` });
   }
-  if (stage === 'results' && resultsRows) drawResultsCard(ctx, viewport, BROADCAST, resultsRows, { title: w.resultsTitle, hint: w.resultsHint });
+  if (screenName() === 'results' && resultsRows) drawResultsCard(ctx, viewport, BROADCAST, resultsRows, { title: w.resultsTitle, hint: w.resultsHint });
+  drawOverlay();
 }
 
 function applyDebug() {
+  if (screenName() === 'title') {
+    car = makeCar();
+    allCars = [car];
+    syncCamera();
+    return;
+  }
   const stepS = CONFIG.loop.step;
   const none = { throttle: 0, brake: 0, steer: 0 };
   const w = CONFIG.weekend;
@@ -639,9 +766,9 @@ function applyDebug() {
   } else {
     beginQuali();
   }
-  if (params.has('qff') && stage === 'quali') {
+  if (params.has('qff') && screenName() === 'quali') {
     const secs = parseFloat(params.get('qff'));
-    for (let t = 0; t < secs && stage === 'quali'; t += stepS) tick(stepS, none, false);
+    for (let t = 0; t < secs && screenName() === 'quali'; t += stepS) tick(stepS, none, false);
   }
   if (params.has('ff')) {
     const secs = parseFloat(params.get('ff'));
@@ -657,15 +784,15 @@ function applyDebug() {
   if (['flag', 'cut', 'parc', 'results'].includes(dbgStage)) {
     // Run the race on autopilot until the player finishes, then land in the requested finish phase.
     const maxSteps = Math.round(w.debugMaxRaceS / stepS);
-    for (let i = 0; i < maxSteps && stage === 'race'; i++) tick(stepS, none, false);
+    for (let i = 0; i < maxSteps && screenName() === 'race'; i++) tick(stepS, none, false);
     if (dbgStage === 'results') finish.skip();
-    for (let i = 0; i < maxSteps && stage === 'finish'; i++) {
+    for (let i = 0; i < maxSteps && screenName() === 'finish'; i++) {
       const fs = finish.state();
       if (dbgStage === fs.phase && fs.phaseT >= w.debugAfterPhaseS) break;
       tick(stepS, none, false);
     }
   }
-  if (params.get('freeze') === '1') paused = true;
+  if (params.get('freeze') === '1') screens.send('pause');
 }
 applyDebug();
 

@@ -1,0 +1,65 @@
+// Settings: load, save, validation, the settings menu and its drawing (T-701).
+// Logic is pure (storage is injected). drawSettings takes a ctx and is checked by eye.
+
+import { CONFIG } from '../config.js';
+import { createMenu } from './screens.js';
+import { drawMenuPanel } from './title.js';
+
+export function defaultSettings(config = CONFIG.settings) {
+  return { laps: config.laps.default, difficulty: config.difficulty.default, sound: config.sound.default };
+}
+
+export function loadSettings(storage, config = CONFIG.settings) {
+  const settings = defaultSettings(config);
+  try {
+    const raw = storage?.getItem(config.storageKey);
+    if (raw == null) return settings;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return settings;
+    if (Number.isInteger(data.laps) && data.laps >= config.laps.min && data.laps <= config.laps.max) settings.laps = data.laps;
+    if (typeof data.difficulty === 'string' && Object.hasOwn(config.difficulty.scale, data.difficulty)) settings.difficulty = data.difficulty;
+    if (typeof data.sound === 'boolean') settings.sound = data.sound;
+  } catch {
+    return defaultSettings(config);
+  }
+  return settings;
+}
+
+export function saveSettings(storage, settings, config = CONFIG.settings) {
+  try {
+    storage.setItem(config.storageKey, JSON.stringify(settings));
+  } catch {
+    // Storage may be full, blocked or missing. Settings then last for this session only.
+  }
+}
+
+// Returns a copy of aiConfig with every skill scaled by the difficulty and capped at maxSkill.
+export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.settings) {
+  const d = config.difficulty;
+  const scale = d.scale[settings?.difficulty] ?? d.scale[d.default] ?? 1;
+  return { ...aiConfig, skills: aiConfig.skills.map((s) => Math.min(d.maxSkill, s * scale)) };
+}
+
+export function settingsMenu(settings, config = CONFIG.settings) {
+  const laps = [];
+  for (let n = config.laps.min; n <= config.laps.max; n++) laps.push(n);
+  const menu = createMenu([
+    { id: 'laps', label: 'Laps', kind: 'choice', options: laps },
+    { id: 'difficulty', label: 'Difficulty', kind: 'choice', options: Object.keys(config.difficulty.scale) },
+    { id: 'sound', label: 'Sound', kind: 'choice', options: ['on', 'off'] },
+    { id: 'back', label: 'Back', kind: 'action' },
+  ]);
+  menu.setValue('laps', settings.laps);
+  menu.setValue('difficulty', settings.difficulty);
+  menu.setValue('sound', settings.sound ? 'on' : 'off');
+  return menu;
+}
+
+export function settingsFromMenu(menu) {
+  return { laps: menu.value('laps'), difficulty: menu.value('difficulty'), sound: menu.value('sound') === 'on' };
+}
+
+export function drawSettings(ctx, viewport, theme, menu, device = 'keyboard') {
+  const hint = device === 'pad' ? 'D-pad to change · B to go back' : 'Up/Down select · Left/Right change · Backspace back';
+  drawMenuPanel(ctx, viewport, theme, menu, { title: 'Settings', hint });
+}
