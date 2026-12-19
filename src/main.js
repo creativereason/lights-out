@@ -8,7 +8,7 @@ import { createInput } from './input/input.js';
 import { createTouch, touchLayout, readTouch } from './input/touch.js';
 import { startLoop } from './engine/loop.js';
 import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, renderHaze, horizonY } from './engine/road.js';
-import { loadSprites, drawSprite, getSprite, spriteCacheSize } from './engine/sprites.js';
+import { loadSprites, drawSprite, spriteCacheSize } from './engine/sprites.js';
 import { SPRITES } from './engine/manifest.js';
 import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
@@ -21,7 +21,8 @@ import { createLowerThirds } from './hud/lowerthirds.js';
 import { createStartSound } from './audio/startSound.js';
 import { createImpactSound } from './audio/impactSound.js';
 import { createStart } from './game/start.js';
-import { placeProps, sideOnStrips } from './game/props.js';
+import { placeProps } from './game/props.js';
+import { drawSideOn } from './engine/sideOn.js';
 import { createAiCar, buildPaceMap } from './game/ai.js';
 import { createRace, gridPosition } from './game/race.js';
 import { createFinish, isRaceOver } from './game/finish.js';
@@ -595,58 +596,6 @@ function drawCarSprite(frame, spot, color, flip) {
   drawSprite(ctx, frame, { x: spot.screenX, y, height, color, flip });
 }
 
-// Draw a stand or hoarding as a wall parallel to the road, facing it. Each strip is projected at its own
-// depth, so the wall grows smoothly, stays on the ground and slides off the screen edge as it passes.
-function drawSideOn(s, d, byIndex) {
-  const cfg = CONFIG.props.sideOn;
-  const halfW = viewport.width / 2;
-  const farM = CONFIG.road.drawDistance * CONFIG.road.segmentLength;
-  const planeX = s.offset - (s.side * s.depthM) / 2 / CONFIG.road.roadHalfWidth; // road-facing side
-  const wallAt = (depth) => {
-    const lane = projectAhead(segments, camera, viewport, depth);
-    if (!lane) return null;
-    return {
-      x: lane.screenX + (planeX - camera.x) * lane.screenW,
-      y: lane.screenY,
-      h: s.heightM * s.scale * lane.scale * halfW,
-    };
-  };
-  const mid = wallAt(Math.min(Math.max(d, cfg.nearM), farM));
-  if (!mid) return;
-  const lanePx = s.lengthM * s.scale * (mid.h / (s.heightM * s.scale));
-  const count = Math.min(cfg.maxStrips, Math.max(1, Math.ceil(lanePx / cfg.stripPx)));
-  const strips = sideOnStrips(d, s.lengthM * s.scale, s.side, count, cfg.nearM, farM);
-  if (!strips.length) return;
-  let prev = wallAt(strips[0].d0);
-  if (!prev) return;
-  const sprite = getSprite(s.name, { height: Math.min(Math.max(prev.h, 16), cfg.maxRasterPx) });
-  if (!sprite) return;
-  for (const st of strips) {
-    const next = wallAt(st.d1);
-    if (!prev || !next) break;
-    const x0 = Math.min(prev.x, next.x);
-    const x1 = Math.max(prev.x, next.x);
-    const h = (prev.h + next.h) / 2;
-    const y = (prev.y + next.y) / 2;
-    if (x1 > 0 && x0 < viewport.width && h >= 1) {
-      const seg = findSegment(segments, camera.z + (st.d0 + st.d1) / 2);
-      const clipY = byIndex.get(seg.index)?.clipY ?? viewport.height;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, viewport.width, clipY);
-      ctx.clip();
-      // Shear the strip along the ground slope so the base and roof lines stay smooth, not stepped.
-      const slope = x1 > x0 ? Math.abs(next.y - prev.y) / (x1 - x0) * Math.sign((next.y - prev.y) * (next.x - prev.x)) : 0;
-      const xm = (x0 + x1) / 2;
-      ctx.transform(1, slope, 0, 1, 0, -slope * xm);
-      ctx.drawImage(sprite, st.u0 * sprite.width, 0, (st.u1 - st.u0) * sprite.width, sprite.height,
-        x0, y - h, x1 - x0 + 0.75, h); // +0.75 px hides seams between strips
-      ctx.restore();
-    }
-    prev = next;
-  }
-}
-
 const sceneByIndex = new Map(); // reused each frame to avoid allocating a Map and array per frame
 const sceneItems = [];
 function drawScene(projected) {
@@ -682,7 +631,7 @@ function drawScene(projected) {
   const halfW = viewport.width / 2;
   for (const it of items) {
     if (it.kind === 'wall') {
-      drawSideOn(it.s, it.d, byIndex);
+      drawSideOn(ctx, it.s, it.d, { segments, camera, viewport, byIndex, theme: BROADCAST });
     } else if (it.kind === 'prop') {
       const { p, s } = it;
       const pxPerM = p.scale * halfW;

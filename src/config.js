@@ -122,18 +122,33 @@ export const CONFIG = {
   // Trackside props (T-301).
   props: {
     seed: 1301, minOffset: 1.3, margin: 0.15,
-    // Side-on props (stands, hoardings) are drawn as a flat wall parallel to the road, in vertical strips.
-    sideOn: { stripPx: 4, maxStrips: 64, nearM: 0.4, maxRasterPx: 600 }, // strip width target in px, strip cap, nearest depth drawn in m, tallest sprite raster
+    // Side-on props (stands, hoardings) are drawn as projected solids beside the road (engine/sideOn.js, T-313).
+    // Depth samples are spaced evenly in 1/depth (even on screen), about stripPx apart, between minStrips and maxStrips.
+    // nearM: nearest depth drawn, m. maxRasterPx: tallest texture raster.
+    // trimSteps: bisection steps that trim the off-screen near end of a prop the camera is passing.
+    // texTolPx: change in face height (px) across one texture sub-strip before it is split, for lettering; crowdTolPx
+    // the same for the crowd, which hides small errors. maxSplit caps the split per interval. seamPx: triangle overlap.
+    sideOn: { stripPx: 12, minStrips: 2, maxStrips: 40, nearM: 0.4, maxRasterPx: 600, seamPx: 0.5, trimSteps: 8,
+      texTolPx: 3, crowdTolPx: 12, maxSplit: 32, minTexturePx: 6 }, // minTexturePx: faces smaller than this get a flat fill
     // heightM and widthM are world meters. sideOn sprites use lengthM along the road and depthM across it. hitWidth is in road half-widths, 0 means no hit box.
     sprites: {
       'trackside/start-gantry': { heightM: 9, widthM: 25, hitWidth: 0 },
-      'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0, sideOn: true, lengthM: 25, depthM: 6 },
+      // stand: fascia height, roof gap above heightM, roof slab thickness, roof overhang past the fascia (m),
+      // post spacing and width along the road (m), share of the rake (from the back) in the roof's shade,
+      // the sponsor band as [u0, v0, u1, v1] fractions of grandstand.svg (viewBox 172 x 68), and the crowd
+      // texture painted on the rake: seat width and row depth along the rake (m), texture px per meter, empty seats.
+      'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0, sideOn: true, lengthM: 25, depthM: 6,
+        stand: { fasciaM: 1.6, roofGapM: 0.8, roofThickM: 0.45, roofOverhangM: 0.4, postEveryM: 8, postWidthM: 0.35, shadeShare: 0.35,
+          fasciaUV: [6 / 172, 54 / 68, 166 / 172, 68 / 68],
+          crowd: { seatM: 0.55, rowM: 0.85, pxPerM: 24, emptyShare: 0.08, seed: 313 } } },
       'trackside/board-50': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/board-100': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/board-150': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/tyre-wall': { heightM: 1.4, widthM: 7, hitWidth: 0.5 },
       'trackside/marshal-post': { heightM: 4, widthM: 5, hitWidth: 0.3 },
-      'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0, sideOn: true, lengthM: 12, depthM: 0.5 },
+      // box: the board's bottom and top as fractions of heightM (hoarding.svg board spans y -28..-6 of 29).
+      'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0, sideOn: true, lengthM: 12, depthM: 0.5,
+        box: { bottom: 6 / 29, top: 28 / 29 } },
       'trackside/cypress': { heightM: 12, widthM: 4, hitWidth: 0.15 },
       'trackside/umbrella-pine': { heightM: 8, widthM: 5, hitWidth: 0.2 },
     },
