@@ -64,9 +64,38 @@ export function buildSegments(track, config = CONFIG.road) {
       aeroZone: Boolean(section.aero_zone),
       color: Math.floor(i / cfg.rumbleLength) % 2 === 0 ? 'light' : 'dark',
       sprites: [],
+      runoff: { left: 'grass', right: 'grass' },
     };
   }
+  applyRunoff(segments, track, sections, segLen);
   return segments;
+}
+
+// Resolve track.runoff (section-relative ranges) onto segment.runoff. Ranges may wrap the lap.
+function applyRunoff(segments, track, sections, segLen) {
+  if (!Array.isArray(track.runoff)) return;
+  const lap = track.length_m;
+  for (const r of track.runoff) {
+    const sec = sections.find((s) => s.id === r.section);
+    if (!sec || (r.side !== 'left' && r.side !== 'right')) continue;
+    const from = sec.start_m - (r.before_m ?? 0);
+    const to = sec.start_m + sec.length_m + (r.after_m ?? 0);
+    if (to - from >= lap) {
+      for (const seg of segments) seg.runoff[r.side] = r.surface;
+      continue;
+    }
+    for (const seg of segments) {
+      const mid = seg.z + segLen / 2;
+      // Test the segment midpoint against the range, shifted by whole laps to handle wrapping.
+      for (const shift of [-lap, 0, lap]) {
+        const m = mid + shift;
+        if (m >= from && m < to) {
+          seg.runoff[r.side] = r.surface;
+          break;
+        }
+      }
+    }
+  }
 }
 
 function segmentLengthOf(segments) {
@@ -302,6 +331,14 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
     const c = seg.color;
     ctx.fillStyle = colors.grass[c];
     ctx.fillRect(0, sy2, width, sy1 - sy2);
+
+    for (const side of [-1, 1]) {
+      const kind = seg.runoff?.[side < 0 ? 'left' : 'right'];
+      if (kind === 'gravel' || kind === 'asphalt') {
+        const band = colors[kind === 'gravel' ? 'gravel' : 'runoff'];
+        fillStrip(ctx, band[c], side, 1, cfg.runoffDrawWidth, sx1, sy1, sw1, sx2, sy2, sw2);
+      }
+    }
 
     const k = 1 + cfg.kerbWidthRatio;
     fillQuad(ctx, colors.kerb[c], sx1, sy1, sw1 * k, sx2, sy2, sw2 * k);

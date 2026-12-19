@@ -75,6 +75,52 @@ describe('buildSegments', () => {
     expect(coarse).toHaveLength(393);
     expect(coarse[1].color).toBe('dark');
   });
+
+  it('defaults run-off to grass on both sides', () => {
+    const plain = buildSegments({ ...valle, runoff: undefined });
+    for (const s of plain) expect(s.runoff).toEqual({ left: 'grass', right: 'grass' });
+  });
+
+  describe('runoff', () => {
+    const track = {
+      length_m: 100,
+      sections: [
+        { id: 'a', start_m: 0, length_m: 40, elev_start_m: 0, elev_end_m: 0, curve: 0 },
+        { id: 'b', start_m: 40, length_m: 30, elev_start_m: 0, elev_end_m: 0, curve: 2 },
+        { id: 'c', start_m: 70, length_m: 30, elev_start_m: 0, elev_end_m: 0, curve: 0 },
+      ],
+    };
+    const cfg = { segmentLength: 10 };
+
+    it('covers before_m and after_m around a section', () => {
+      const segs = buildSegments({ ...track, runoff: [{ section: 'b', side: 'right', surface: 'gravel', before_m: 20, after_m: 10 }] }, cfg);
+      // 'b' spans 40..70; with margins 20..80, so segments 2..7 by midpoint.
+      expect(segs[2].runoff.right).toBe('gravel');
+      expect(segs[7].runoff.right).toBe('gravel');
+      expect(segs[1].runoff.right).toBe('grass');
+      expect(segs[8].runoff.right).toBe('grass');
+      expect(segs.every((s) => s.runoff.left === 'grass')).toBe(true);
+    });
+
+    it('wraps a range that runs past the start line', () => {
+      const segs = buildSegments({ ...track, runoff: [{ section: 'c', side: 'left', surface: 'asphalt', before_m: 0, after_m: 20 }] }, cfg);
+      // 'c' spans 70..100, plus 20 m past the line: segments 7, 8, 9, 0, 1.
+      for (const i of [7, 8, 9, 0, 1]) expect(segs[i].runoff.left).toBe('asphalt');
+      for (const i of [2, 3, 4, 5, 6]) expect(segs[i].runoff.left).toBe('grass');
+    });
+
+    it('wraps a range that starts before the start line', () => {
+      const segs = buildSegments({ ...track, runoff: [{ section: 'a', side: 'right', surface: 'gravel', before_m: 20, after_m: 0 }] }, cfg);
+      for (const i of [8, 9, 0, 1, 2, 3]) expect(segs[i].runoff.right).toBe('gravel');
+      expect(segs[4].runoff.right).toBe('grass');
+      expect(segs[7].runoff.right).toBe('grass');
+    });
+
+    it('ignores unknown sections', () => {
+      const segs = buildSegments({ ...track, runoff: [{ section: 'zz', side: 'left', surface: 'gravel', before_m: 0, after_m: 0 }] }, cfg);
+      expect(segs.every((s) => s.runoff.left === 'grass')).toBe(true);
+    });
+  });
 });
 
 describe('projectAhead', () => {

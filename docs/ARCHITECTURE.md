@@ -84,7 +84,7 @@ Keys: arrows or WASD to steer, throttle and brake; Space toggles aero; Shift hol
 
 ```js
 export function buildSegments(track, config = CONFIG.road) // returns Segment[]
-// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [] }
+// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [], runoff: { left, right } } // runoff: 'grass' | 'gravel' | 'asphalt'
 
 export function findSegment(segments, z) // Segment at distance z, wrapping
 
@@ -104,7 +104,7 @@ export function projectAhead(segments, camera, viewport, distance, config = CONF
 // The player car uses this. The segment under the camera is clipped at nearPlane and projects off the bottom.
 ```
 
-Curves accumulate a horizontal offset per segment (the "dx" method on Lou's page). Hills come from per-segment elevation. Drawing goes near to far with a clip line so hills hide what is behind them. Kerbs alternate theme colors every `rumbleLength` segments.
+Curves accumulate a horizontal offset per segment (the "dx" method on Lou's page). Hills come from per-segment elevation. Drawing goes near to far with a clip line so hills hide what is behind them. Kerbs alternate theme colors every `rumbleLength` segments. Gravel and asphalt run-off bands are drawn after the grass and before the kerb (T-315).
 
 By default `renderRoad` paints sky, ground, road and haze, same as T-103. For the backdrop (T-109): `renderSky`, then `backdrop.draw`, then `renderRoad` with `{ skipSky: true }`, then `renderHaze`.
 
@@ -130,13 +130,20 @@ export function createBackdrop(layers, parallax) // layers: { far, mid, near } s
 
 ```js
 export function createPlayerCar(config = CONFIG.car) // returns Car
-// Car: { z, x, speed, steer, hold, offTime, leftZ, update(dt, inputState, segment) }
+// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, update(dt, inputState, segment) }
 
-export function updateOffTrack(car, dt, exitZ, config = CONFIG.car) // true if the car was reset
+export function surfaceAt(x, segment, config = CONFIG.car) // 'track' | 'kerb' | 'grass' | 'gravel' | 'asphalt'
+export function updateOffTrack(car, dt, exitZ, config = CONFIG.car, surface) // true if the car was reset
 export function countsAsLap(prevZ, nextZ, lapLength) // false when z moved backward
 ```
 
-Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). Off the road (`|x| > 1`) throttle does nothing and `offRoadDecel` slows the car to 0. Back on the road, throttle stays ignored for `offRoadHold` seconds. Still off after `offLimit` seconds, `updateOffTrack` places the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, then applies the same hold. The player and the AI call that one function. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
+Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). The surface comes from `x` in road half-widths (T-315): `abs(x) <= 1` is `track`; up to `kerbEdge` is `kerb`; up to `wallEdge` is the segment's run-off for that side (`segment.runoff.left|right`, default `grass`); past `wallEdge` the car resets at once. `car.surface` holds the current surface for later sound and dust.
+
+- **kerb** and **asphalt** run-off: normal controls, no timer. Kerb adds `kerbDrag` and caps throttle at `kerbMaxSpeedScale` of top speed; asphalt caps at `asphaltMaxSpeedScale`. A car already faster than the cap is not snapped down.
+- **grass** (escapable): throttle gives `grassAccel` up to `grassMaxSpeed`; above that speed falls at `grassOverDecel`; coasting drops `grassDecel`; brake is half strength. `offTime` runs and the car resets after `offLimit`.
+- **gravel** (a trap): speed drops at `gravelDecel`, throttle adds only `gravelAccel` up to `gravelMaxSpeed`, steering is scaled by `gravelSteerScale`. Below `gravelStuckSpeed`, `gravelTime` runs and the car resets after `gravelLimit` (`offTime` runs too).
+- Steering off the track uses `max(speedRatio, minSteerSpeedRatio)` when `speed > minSteerSpeed`, on every surface but gravel, so a slow car can turn back.
+- Rejoining the kerb or track clears `leftZ`, `offTime` and `gravelTime` with no hold and no speed loss. A reset (timer or wall) puts the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, and sets `hold = offRoadHold`. `hold` pins speed at 0 only while the car is on the track or kerb. The player and the AI share `updateOffTrack`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
 
 ## engine/loop.js (T-108)
 
@@ -275,6 +282,14 @@ Props: for each car, check `segment.sprites` of the segment under it and the nex
 
 `src/data/tracks/valle.json` holds 24 sections (12 straights, 12 corners) totaling 3,930 m, plus sectors, aero zones, a first pass at prop placement, and backdrop layer names. Each section has `length_m`, `curve`, `elev_start_m`, `elev_end_m`, and for corners `dir`, `angle_deg`, `radius_m`, `apex_kmh`. The geometry was generated from real angles and radii, so the lap closes.
 
+An optional track-level `runoff` list sets the surface beside the road (T-315), relative to sections so it survives edits:
+
+```json
+"runoff": [{ "section": "T1", "side": "right", "surface": "gravel", "before_m": 120, "after_m": 40 }]
+```
+
+`surface` is `gravel` or `asphalt` (anything else is grass). The range runs from `before_m` before the section start to `after_m` past its end and may wrap the start line. `buildSegments` sets `segment.runoff = { left, right }` on every segment (default `'grass'`). The outside of a left (`curve < 0`) corner is `'right'`. `renderRoad` paints non-grass run-off from the road edge out to `CONFIG.road.runoffDrawWidth`, using theme keys `gravel` and `runoff` ({ light, dark }).
+
 ## v1 contracts (M4, M5, M7)
 
 These contracts cover everything left for v1. Config blocks and theme keys for all of them are listed in `v1 config blocks` below. The orchestrator adds them to `src/config.js` and `src/theme/broadcast.js` before the first v1 wave, as it did for M3, so parallel tasks only change values inside their own block.
@@ -282,7 +297,7 @@ These contracts cover everything left for v1. Config blocks and theme keys for a
 ### Who edits what
 
 - `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. After v1: T-311 (one line, reaction format), then T-205, then T-206. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
-- `src/game/car.js`: T-401 only.
+- `src/game/car.js`: T-401, then T-315 (surfaces).
 - `src/input/input.js`: T-201, then T-204 (touch merge).
 - `src/theme/broadcast.js`: keys are pre-added; T-505 changes values and swaps hard-coded colors for theme keys in the hud and ui modules.
 - Every other new file has one owning task, named in its section.

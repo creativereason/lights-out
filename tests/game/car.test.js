@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../../src/config.js';
-import { createPlayerCar, spriteForSteer, countsAsLap, combineMods, NO_MODS } from '../../src/game/car.js';
+import { surfaceAt, createPlayerCar, spriteForSteer, countsAsLap, combineMods, NO_MODS } from '../../src/game/car.js';
 
 const STEP = CONFIG.loop.step;
 const straight = { curve: 0 };
@@ -141,56 +141,133 @@ describe('createPlayerCar', () => {
     expect(full.x).toBeGreaterThan(halfDx * 3);
   });
 
-  it('off the road, throttle does not raise speed and speed falls to 0', () => {
+  it('past the kerb, the car still accelerates on grass, and speed above grassMaxSpeed falls to it', () => {
     const car = createPlayerCar();
-    car.x = 1.2;
-    car.speed = 80;
+    car.x = 1.6;
+    car.speed = 60;
     car.update(STEP, throttle, straight);
-    expect(car.speed).toBeLessThan(80);
-    expect(car.speed).toBeCloseTo(80 - CONFIG.car.offRoadDecel * STEP, 8);
-
-    const stepsToStop = Math.ceil(80 / CONFIG.car.offRoadDecel / STEP) + 2;
-    drive(car, throttle, straight, stepsToStop);
-    expect(car.speed).toBe(0);
-    expect(Math.abs(car.x)).toBeGreaterThan(1);
+    expect(car.speed).toBeCloseTo(60 - CONFIG.car.grassOverDecel * STEP, 8);
+    drive(car, throttle, straight, 120);
+    expect(car.speed).toBeCloseTo(CONFIG.car.grassMaxSpeed, 5);
   });
 
-  it('back on the road inside the limit, throttle does nothing until offRoadHold has passed', () => {
+  it('grass: brake works at half strength', () => {
+    const a = createPlayerCar();
+    const b = createPlayerCar();
+    a.x = b.x = 1.6;
+    a.speed = b.speed = 20;
+    a.update(STEP, brake, straight);
+    b.update(STEP, idle, straight);
+    expect(b.speed - a.speed).toBeCloseTo(CONFIG.car.brake * 0.5 * STEP, 8);
+  });
+
+  it('grass: steering back onto the track works at 10 m/s', () => {
     const car = createPlayerCar();
-    car.x = 1.2;
-    car.speed = 40;
-    car.update(STEP, idle, straight);
+    car.x = 1.6;
+    car.speed = 10;
+    for (let i = 0; i < 240 && Math.abs(car.x) > 1; i++) car.update(STEP, { steer: -1, throttle: 1, brake: 0 }, straight);
+    expect(Math.abs(car.x)).toBeLessThanOrEqual(1);
+  });
+
+  it('rejoining from grass gives no hold and no speed reset', () => {
+    const car = createPlayerCar();
+    car.x = 1.6;
+    car.speed = 30;
+    car.update(STEP, throttle, straight);
     expect(car.leftZ).not.toBeNull();
+    expect(car.surface).toBe('grass');
 
     car.x = 0.4;
     car.update(STEP, throttle, straight);
-    expect(car.speed).toBe(0);
-    expect(car.hold).toBe(CONFIG.car.offRoadHold);
-
-    const holdSteps = Math.round(CONFIG.car.offRoadHold / STEP);
-    drive(car, throttle, straight, holdSteps - 1);
-    expect(car.speed).toBe(0);
-
-    drive(car, throttle, straight, holdSteps);
-    car.update(STEP, throttle, straight);
-    expect(car.speed).toBeGreaterThan(0);
+    expect(car.leftZ).toBeNull();
+    expect(car.offTime).toBe(0);
+    expect(car.hold).toBe(0);
+    expect(car.speed).toBeGreaterThan(20);
   });
 
-  it('still off at offLimit, resets to x 0, speed 0, and resetBack meters before the exit', () => {
+  it('still on grass at offLimit, resets to x 0, speed 0, and resetBack meters before the exit', () => {
     const car = createPlayerCar();
     car.z = 200;
-    car.x = 1.2;
-    car.speed = 80;
-    car.update(STEP, throttle, straight);
+    car.x = 1.6;
+    car.speed = 20;
+    car.update(STEP, idle, straight);
     const exitZ = car.leftZ;
     expect(exitZ).toBe(200);
 
-    const limitSteps = Math.round(CONFIG.car.offLimit / STEP) - 1;
-    drive(car, throttle, straight, limitSteps);
-    expect(car.x).toBe(0);
+    // Sit still: keep it from creeping past the wall or back on.
+    car.speed = 0;
+    let reset = false;
+    for (let i = 0; i < 300 && !reset; i++) {
+      car.x = 1.6;
+      car.speed = 0;
+      car.update(STEP, idle, straight);
+      reset = car.x === 0;
+    }
+    expect(reset).toBe(true);
     expect(car.speed).toBe(0);
     expect(car.z).toBeCloseTo(exitZ - CONFIG.car.resetBack, 8);
     expect(car.hold).toBe(CONFIG.car.offRoadHold);
+  });
+
+  it('past wallEdge, the car resets at once', () => {
+    const car = createPlayerCar();
+    car.z = 300;
+    car.x = CONFIG.car.wallEdge + 0.1;
+    car.speed = 30;
+    car.update(STEP, throttle, straight);
+    expect(car.x).toBe(0);
+    expect(car.speed).toBe(0);
+    expect(car.z).toBeCloseTo(300 - CONFIG.car.resetBack, 8);
+    expect(car.hold).toBe(CONFIG.car.offRoadHold);
+  });
+
+  it('kerb: throttle accelerates to the capped top speed, with no timer, reset or hold', () => {
+    const car = createPlayerCar();
+    car.x = 1.1;
+    car.speed = 60;
+    for (let i = 0; i < 60 * 30; i++) {
+      car.x = 1.1;
+      car.update(STEP, throttle, straight);
+      expect(car.leftZ).toBeNull();
+      expect(car.hold).toBe(0);
+    }
+    expect(car.surface).toBe('kerb');
+    const cap = CONFIG.car.maxSpeed * CONFIG.car.kerbMaxSpeedScale;
+    expect(car.speed).toBeGreaterThan(60);
+    expect(car.speed).toBeLessThanOrEqual(cap + 1e-9);
+    expect(car.speed).toBeGreaterThan(cap - 4);
+    expect(car.offTime).toBe(0);
+  });
+
+  it('gravel: from 60 m/s the car nearly stops in a short distance, then resets after gravelLimit', () => {
+    const car = createPlayerCar();
+    const gravel = { curve: 0, runoff: { left: 'grass', right: 'gravel' } };
+    car.z = 100;
+    car.x = 1.6;
+    car.speed = 60;
+    let stopZ = null;
+    let resetAt = null;
+    for (let i = 0; i < 60 * 6; i++) {
+      car.update(STEP, throttle, gravel);
+      if (stopZ == null && car.speed < CONFIG.car.gravelStuckSpeed) stopZ = car.z;
+      if (car.hold > 0) {
+        resetAt = i * STEP;
+        break;
+      }
+    }
+    expect(stopZ - 100).toBeLessThan(70);
+    expect(resetAt).not.toBeNull();
+    expect(resetAt).toBeLessThan(60 / CONFIG.car.gravelDecel + CONFIG.car.gravelLimit + 0.3);
+  });
+
+  it('the same entry on grass does not reset if the player drives back', () => {
+    const car = createPlayerCar();
+    car.x = 1.6;
+    car.speed = 60;
+    for (let i = 0; i < 200 && Math.abs(car.x) > 1; i++) car.update(STEP, { steer: -1, throttle: 1, brake: 0 }, straight);
+    expect(Math.abs(car.x)).toBeLessThanOrEqual(1);
+    expect(car.hold).toBe(0);
+    expect(car.z).toBeGreaterThan(0);
   });
 
   it('advances z by speed * dt', () => {
@@ -205,6 +282,25 @@ describe('createPlayerCar', () => {
     car.speed = 10;
     car.update(STEP, { steer: -0.4, throttle: 0, brake: 0 }, straight);
     expect(car.steer).toBe(-0.4);
+  });
+});
+
+describe('surfaceAt', () => {
+  const seg = { runoff: { left: 'asphalt', right: 'gravel' } };
+  it('maps zones on both sides', () => {
+    expect(surfaceAt(0, seg)).toBe('track');
+    expect(surfaceAt(1, seg)).toBe('track');
+    expect(surfaceAt(-1, seg)).toBe('track');
+    expect(surfaceAt(1.1, seg)).toBe('kerb');
+    expect(surfaceAt(-CONFIG.car.kerbEdge, seg)).toBe('kerb');
+    expect(surfaceAt(CONFIG.car.kerbEdge + 0.01, seg)).toBe('gravel');
+    expect(surfaceAt(-(CONFIG.car.kerbEdge + 0.01), seg)).toBe('asphalt');
+    expect(surfaceAt(CONFIG.car.wallEdge, seg)).toBe('gravel');
+  });
+  it('defaults to grass without run-off data', () => {
+    expect(surfaceAt(1.6, { curve: 0 })).toBe('grass');
+    expect(surfaceAt(-1.6, undefined)).toBe('grass');
+    expect(surfaceAt(1.6, { runoff: { left: 'gravel' } })).toBe('grass');
   });
 });
 
