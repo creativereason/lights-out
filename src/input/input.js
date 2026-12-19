@@ -2,6 +2,7 @@
 // Contract: docs/ARCHITECTURE.md, input/input.js (T-102).
 
 import { CONFIG } from '../config.js';
+import { touchLayout, readTouch } from './touch.js';
 import { readPad, pickPad, createPadRest } from './gamepad.js';
 
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
@@ -45,7 +46,7 @@ const PRESS_ACTIONS = {
 
 const PAD_PRESS_ACTIONS = ['aero', 'boost', 'pause', 'confirm', 'back', 'controls', 'up', 'down', 'left', 'right'];
 
-export function createInput(target = window, config = CONFIG.input, getPads = () => navigator.getGamepads?.() ?? []) {
+export function createInput(target = window, config = CONFIG.input, getPads = () => navigator.getGamepads?.() ?? [], touch = null) {
   const cfg = { ...CONFIG.input, ...config };
 
   const held = new Set();
@@ -66,6 +67,11 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
   let padRest = createPadRest();
   let padRef = null;
   let prevButtons = null;
+  // Touch mode: set by a touch, cleared by a key down or pad activity. Until a touch is used,
+  // a connected pad counts as the device, as before.
+  let touchMode = false;
+  let touchSeen = false;
+  let prevTouchButtons = null;
 
   function isHeld(keys) {
     return keys.some((code) => held.has(code));
@@ -79,6 +85,7 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
 
     held.add(event.code);
     pendingDown.add(event.code);
+    touchMode = false;
 
     if (AERO_KEYS.includes(event.code)) {
       state.aero = !state.aero;
@@ -117,6 +124,43 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
     }
     padRef = rawPad;
     const pad = rawPad ? readPad(rawPad, padRest, cfg.pad) : null;
+
+    // Last used device wins. Pad activity is a reading past the deadzone or a button edge.
+    if (touchMode && pad) {
+      const moved = pad.steer !== 0 || pad.throttle !== 0 || pad.brake !== 0;
+      const pressedNow = prevButtons ? Object.keys(pad.buttons).some((k) => pad.buttons[k] && !prevButtons[k]) : false;
+      if (moved || pressedNow) touchMode = false;
+    }
+    const touches = touch ? touch.pointers() : [];
+    if (touch && (touches.length > 0 || (touch.used && !touchSeen))) touchMode = true;
+    if (touch && touch.used) touchSeen = true;
+
+    if (touchMode) {
+      const layout = touchLayout(CONFIG.render, cfg.touch);
+      const read = readTouch(touches, layout, cfg.touch);
+      state.device = 'touch';
+      state.steer = read.steer; // the thumb is analog: no ramp
+      state.throttle = read.throttle;
+      state.brake = read.brake;
+      state.boost = isHeld(BOOST_KEYS) || read.buttons.boost;
+
+      justPressed = new Set();
+      for (const [action, keys] of Object.entries(PRESS_ACTIONS)) {
+        if (keys.some((code) => pendingDown.has(code))) justPressed.add(action);
+      }
+      pendingDown = new Set();
+      const prev = prevTouchButtons ?? {};
+      for (const name of ['aero', 'pause']) {
+        if (read.buttons[name] && !prev[name]) {
+          justPressed.add(name);
+          if (name === 'aero') state.aero = !state.aero;
+        }
+      }
+      prevTouchButtons = read.buttons;
+      prevButtons = pad ? pad.buttons : null;
+      return;
+    }
+    prevTouchButtons = null;
 
     if (pad) {
       state.device = 'pad';

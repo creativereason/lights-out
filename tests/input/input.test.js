@@ -284,3 +284,116 @@ describe('keyboard menu actions', () => {
     input.dispose();
   });
 });
+
+describe('createInput with touch', () => {
+  const btns = (on = {}) => Array.from({ length: 17 }, (_, i) => ({ pressed: !!on[i], value: on[i] ? 1 : 0 }));
+  const mkPad = (axes = [0, 0, -1, -1], on = {}) => ({ connected: true, index: 0, id: 'test', mapping: '', axes, buttons: btns(on) });
+  let target;
+  let pads;
+  let list;
+  let used;
+  let input;
+  const fakeTouch = { pointers: () => list, get used() { return used; } };
+  const p = (id, startX, startY, x = startX, y = startY) => ({ id, x, y, startX, startY });
+  const down = (code) => target.dispatchEvent(key('keydown', code));
+  const touchDown = (...pts) => { list = pts; used = true; };
+
+  beforeEach(() => {
+    target = new EventTarget();
+    pads = [];
+    list = [];
+    used = false;
+    input = createInput(target, undefined, () => pads, fakeTouch);
+  });
+  afterEach(() => input.dispose());
+
+  it('keeps keyboard until a touch is used', () => {
+    input.update(0.016);
+    expect(input.state.device).toBe('keyboard');
+  });
+
+  it('touch owns steer, throttle and brake with no ramp', () => {
+    touchDown(p(1, 200, 300, 270, 300), p(2, 880, 400), p(3, 750, 450));
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+    expect(input.state.steer).toBe(1);
+    expect(input.state.throttle).toBe(1);
+    expect(input.state.brake).toBe(1);
+  });
+
+  it('stays in touch mode after lifting, with neutral controls', () => {
+    touchDown(p(1, 880, 400));
+    input.update(0.016);
+    list = [];
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+    expect(input.state.throttle).toBe(0);
+  });
+
+  it('aero toggles once per press, boost is held, pause is a press', () => {
+    touchDown(p(1, 880, 270), p(2, 760, 300), p(3, 920, 30));
+    input.update(0.016);
+    expect(input.state.aero).toBe(true);
+    expect(input.state.boost).toBe(true);
+    expect(input.pressed('pause')).toBe(true);
+    input.update(0.016);
+    expect(input.state.aero).toBe(true);
+    expect(input.pressed('pause')).toBe(false);
+    list = [p(2, 760, 300)];
+    input.update(0.016);
+    expect(input.state.boost).toBe(true);
+    list = [];
+    input.update(0.016);
+    expect(input.state.boost).toBe(false);
+    touchDown(p(4, 880, 270));
+    input.update(0.016);
+    expect(input.state.aero).toBe(false);
+  });
+
+  it('switches touch, then keyboard, then touch again', () => {
+    touchDown(p(1, 880, 400));
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+    list = [];
+    down('ArrowUp');
+    input.update(0.016);
+    expect(input.state.device).toBe('keyboard');
+    expect(input.state.throttle).toBe(1);
+    touchDown(p(2, 750, 450));
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+    expect(input.state.throttle).toBe(0);
+    expect(input.state.brake).toBe(1);
+  });
+
+  it('a connected idle pad does not take the device back from touch', () => {
+    pads = [mkPad()];
+    input.update(0.016);
+    expect(input.state.device).toBe('pad');
+    touchDown(p(1, 880, 400));
+    input.update(0.016);
+    list = [];
+    input.update(0.016);
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+  });
+
+  it('pad movement or a pad button takes the device back', () => {
+    pads = [mkPad()];
+    touchDown(p(1, 880, 400));
+    input.update(0.016);
+    list = [];
+    pads = [mkPad([1, 0, -1, -1])];
+    input.update(0.016);
+    expect(input.state.device).toBe('pad');
+    touchDown(p(1, 880, 400));
+    pads = [mkPad()];
+    input.update(0.016);
+    expect(input.state.device).toBe('touch');
+    list = [];
+    pads = [mkPad(undefined, { 0: 1 })];
+    input.update(0.016);
+    expect(input.state.device).toBe('pad');
+    expect(input.pressed('confirm')).toBe(true);
+  });
+});

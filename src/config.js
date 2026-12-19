@@ -35,6 +35,16 @@ export const CONFIG = {
         buttons: { aero: 2, boost: 5, pause: 9, confirm: 0, back: 1, controls: 8, up: 12, down: 13, left: 14, right: 15 },
         labels: { aero: 'X', boost: 'RB', pause: 'Start', confirm: 'A', back: 'B', controls: 'Back', throttle: 'RT', brake: 'LT', steer: 'Left stick' },
       },
+    touch: { // T-204; rects in 960x540 canvas px
+      steerRadius: 70, steerDeadzone: 0.08, tapMaxS: 0.3, tapMaxPx: 16,
+      zones: {
+        steer: { x: 0, y: 140, w: 400, h: 400 },
+        brake: { x: 700, y: 380, w: 110, h: 150 }, throttle: { x: 830, y: 330, w: 120, h: 200 },
+        aero: { x: 840, y: 240, w: 100, h: 70 }, boost: { x: 720, y: 280, w: 90, h: 70 },
+        pause: { x: 900, y: 12, w: 48, h: 48 },
+      },
+      alpha: 0.28, activeAlpha: 0.55,
+    },
   },
 
   // Player car physics (T-107). Speeds in m/s, accel and brake in m/s^2.
