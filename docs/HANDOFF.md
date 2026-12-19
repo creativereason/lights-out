@@ -2,6 +2,23 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · T-205 merged; track and stands wave started
+
+**Done**
+- T-205 (Sonnet) merged: touch overlay, tap menus, back buttons, touch hints. 331 tests. Screenshots reviewed (844x390 touch emulation). Overlay covers some HUD; follow-up T-208.
+- Pushed T-311 and T-204 to `main` (deploy). T-205 merged locally, not pushed yet.
+
+**In progress**
+- T-312 (Sonnet): back straight to about 950 m, kink and crest, denser trackside, more stands, `referenceLapS` recalibration.
+- T-313 (Opus subagent): 3D grandstands and hoardings in new `src/engine/sideOn.js`.
+
+**Next**
+- T-314 pit lane after both land (refresh its brief first). Then T-208 touch HUD layout, then T-206 mobile shell.
+
+**Know this**
+- Lap analysis: skill-1 lap 73.9 s on 4.2 km (about 205 km/h average) is realistic; the back straight was 16.1 s with one prop beside it. Brian's call: shorten it a bit and add life, plus stands and a pit lane.
+- Many stale worktrees under `.claude/worktrees/` from earlier waves; safe to prune once their branches are confirmed merged.
+
 ## 2026-12-19 · claude/opus (orchestrator) · T-311 and T-204 merged
 
 **Done**
