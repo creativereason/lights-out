@@ -35,12 +35,12 @@ export function createStart(config = CONFIG.start, rng = Math.random) {
   function update(dt, throttle) {
     if (phase === 'go') {
       goElapsed += dt;
-      if (reaction === null && throttle >= config.jumpThrottle) reaction = goElapsed;
+      if (reaction === null && throttle >= config.reactThrottle) reaction = goElapsed;
       return;
     }
 
     if (phase === 'idle') phase = 'lights';
-    if (throttle >= config.jumpThrottle) {
+    if (throttle > config.jumpThrottle) {
       jumpStart = true;
       penalty = config.jumpPenaltyS;
     }

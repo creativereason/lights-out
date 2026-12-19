@@ -105,7 +105,7 @@ export const CONFIG = {
   },
 
   // Lights-out start (T-304).
-  start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0.1, jumpPenaltyS: 5 },
+  start: { lights: 5, lightInterval: 1, holdMin: 0.2, holdMax: 3, jumpThrottle: 0, reactThrottle: 0.5, jumpPenaltyS: 5 },
 
   // Trackside props (T-301).
   props: {
