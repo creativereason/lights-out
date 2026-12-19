@@ -150,4 +150,55 @@ describe('createStart', () => {
     run(start, 5.1);
     expect(start.state().lightsOn).toBe(CONFIG.start.lights);
   });
+
+  it('jump threshold is strict: throttle equal to jumpThrottle before go is not a jump', () => {
+    const cfg = { ...CONFIG.start, jumpThrottle: 0.1 };
+    const equal = createStart(cfg, fixedRng(0));
+    run(equal, 2, 0.1);
+    expect(equal.state().jumpStart).toBe(false);
+    expect(equal.state().penalty).toBe(0);
+
+    const above = createStart(cfg, fixedRng(0));
+    run(above, 2, 0.11);
+    expect(above.state().jumpStart).toBe(true);
+  });
+
+  it('any throttle above zero before go is a jump start with the default config', () => {
+    const start = createStart(CONFIG.start, fixedRng(0));
+    run(start, 2, 0.01);
+    expect(start.state().jumpStart).toBe(true);
+    expect(start.state().penalty).toBe(CONFIG.start.jumpPenaltyS);
+  });
+
+  it('throttle below reactThrottle before go is still a jump start, and reaction stays null', () => {
+    const start = createStart(CONFIG.start, fixedRng(0));
+    run(start, 2, 0.3);
+    expect(start.state().jumpStart).toBe(true);
+    run(start, 4, LOW);
+    expect(start.state().phase).toBe('go');
+    expect(start.state().reaction).toBeNull();
+  });
+
+  it('throttle below reactThrottle in go does not set reaction or penalty', () => {
+    const start = createStart(CONFIG.start, fixedRng(0));
+    steps(start, 312);
+    expect(start.state().phase).toBe('go');
+    run(start, 1, 0.4);
+    const s = start.state();
+    expect(s.reaction).toBeNull();
+    expect(s.jumpStart).toBe(false);
+    expect(s.penalty).toBe(0);
+  });
+
+  it('reaction is the first go step at or above reactThrottle', () => {
+    const start = createStart(CONFIG.start, fixedRng(0));
+    steps(start, 312);
+    start.update(DT, 0.49);
+    start.update(DT, 0.49);
+    start.update(DT, 0.49);
+    expect(start.state().reaction).toBeNull();
+    start.update(DT, CONFIG.start.reactThrottle);
+    // Fourth step after lights out, and the threshold is inclusive.
+    expect(start.state().reaction).toBeCloseTo(4 * DT, 6);
+  });
 });

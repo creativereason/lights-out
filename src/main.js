@@ -520,7 +520,7 @@ function drawBroadcastHud() {
   const lh = CONFIG.hud.lineHeight;
   ctx.font = `${CONFIG.hud.fontSize}px ${CONFIG.hud.fontFamily}`;
   if (screenName() === 'race' && st.reaction != null && goTime < CONFIG.hud.reactionShowS) {
-    drawText([`Reaction ${st.reaction.toFixed(3)}s`], viewport.width / 2, 86, lh, 'center');
+    drawText([`Reaction ${st.reaction.toFixed(2)}s`], viewport.width / 2, 86, lh, 'center');
   }
   if (screenName() === 'race' && st.jumpStart) {
     drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 108, lh, 'center');
