@@ -11,6 +11,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-314 pit lane: lane band, pit wall, garages in team colours. Scenery only.
 
 - T-603 best-lap ghost in qualifying.
+- T-602 engine, wind and crowd sound (status `review`: nobody has listened to it yet).
 - T-318 polish: sprite pre-warm and bucket cap (early stalls gone), touch hint fades, quit to title from pause (Q, pad Back, touch button).
 
 **Know this**
