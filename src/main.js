@@ -14,6 +14,7 @@ import { createStart } from './game/start.js';
 import { placeProps } from './game/props.js';
 import { createAiCar, buildPaceMap } from './game/ai.js';
 import { createRace, gridPosition } from './game/race.js';
+import { isRaceOver } from './game/finish.js';
 import { resolveCollisions } from './game/collisions.js';
 import { BROADCAST } from './theme/broadcast.js';
 
@@ -37,7 +38,7 @@ const params = new URLSearchParams(window.location.search);
 const debugAuto = params.has('ff') || params.get('auto') === '1';
 
 const input = createInput(window);
-const car = debugAuto ? createAiCar(playerTeam, 0) : createPlayerCar();
+let car = debugAuto ? createAiCar(playerTeam, 0) : createPlayerCar();
 car.id = playerTeam.id;
 const camera = { z: 0, x: 0, height: CONFIG.road.cameraHeight };
 const backdrop = createBackdrop(valle.backdrop, valle.backdrop.parallax);
@@ -67,7 +68,10 @@ const entries = [];
   }
 }
 const race = createRace(entries, lapLength);
-const allCars = [car, ...aiCars];
+let allCars = [car, ...aiCars];
+let playerFinishedAt = null; // race time when the player finished
+let resultsShown = false;
+const parked = new Set(); // ids of cars on cooldown autopilot
 
 let paused = false;
 let spritesReady = false;
@@ -87,6 +91,30 @@ function formatTime(seconds) {
   return `${m}:${s.toFixed(3).padStart(6, '0')}`;
 }
 
+// Finished cars brake to a stop on the line. The player hands over to an autopilot.
+function afterRaceUpdate() {
+  const rs = race.state();
+  for (const rc of rs.cars) {
+    if (!rc.finished || parked.has(rc.id)) continue;
+    parked.add(rc.id);
+    if (rc.isPlayer) {
+      playerFinishedAt = rs.time;
+      if (!car.isAi) {
+        const ai = createAiCar(playerTeam, 0);
+        for (const k of ['z', 'x', 'speed', 'steer', 'hold', 'offTime', 'leftZ', 'spin', 'propCooldown']) ai[k] = car[k];
+        ai.id = car.id;
+        allCars = allCars.map((c) => (c === car ? ai : c));
+        car = ai;
+      }
+      car.skill = CONFIG.race.cooldownSkill;
+    } else {
+      const ai = aiCars.find((a) => a.id === rc.id);
+      if (ai) ai.skill = CONFIG.race.cooldownSkill;
+    }
+  }
+  if (!resultsShown && isRaceOver(rs.cars, playerFinishedAt == null ? null : rs.time - playerFinishedAt)) resultsShown = true;
+}
+
 function step(dt, ctrl, canDrive) {
   start.update(dt, ctrl.throttle);
   const st = start.state();
@@ -102,9 +130,8 @@ function step(dt, ctrl, canDrive) {
   }
 
   const segment = findSegment(segments, car.z);
-  const over = race.state().phase === 'over';
-  const driving = go && !over && canDrive;
-  if (debugAuto) {
+  const driving = go && playerFinishedAt == null && canDrive;
+  if (debugAuto || car.isAi) {
     const ctx2 = { pace, cars: allCars };
     if (go) car.update(dt, segments, ctx2);
   } else {
@@ -113,12 +140,13 @@ function step(dt, ctrl, canDrive) {
   }
   if (go) for (const ai of aiCars) ai.update(dt, segments, { pace, cars: allCars });
 
-  resolveCollisions(allCars, segments, dt);
+  resolveCollisions(allCars.filter((c) => !parked.has(c.id)), segments, dt);
   for (const c of allCars) c.z = wrapLap(c.z);
 
   const positions = {};
   for (const c of allCars) positions[c.id] = { z: c.z, speed: c.speed };
   race.update(dt, positions);
+  afterRaceUpdate();
 
   backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
   camera.z = wrapLap(car.z - CONFIG.car.cameraLead);
@@ -133,7 +161,7 @@ function update(dt) {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyR' && race.state().phase === 'over') window.location.reload();
+  if (e.code === 'KeyR' && resultsShown) window.location.reload();
 });
 
 function drawText(lines, x, y, lineHeight, align = 'left') {
@@ -188,7 +216,7 @@ function drawHud() {
     drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 92, lineHeight, 'center');
   }
 
-  if (rs.phase === 'over') {
+  if (resultsShown) {
     const rows = race.results();
     const top = 130;
     ctx.fillStyle = 'rgba(13, 17, 23, 0.8)';
@@ -247,7 +275,7 @@ function drawScene(projected) {
   }
   for (const ai of aiCars) {
     const d = depthOf(ai.z);
-    if (d < 1) continue;
+    if (d > lapLength / 2) continue; // behind the camera
     items.push({ depth: d, kind: 'ai', car: ai });
   }
   items.push({ depth: CONFIG.car.cameraLead, kind: 'player' });
@@ -274,9 +302,16 @@ function drawScene(projected) {
     } else if (it.kind === 'ai') {
       const ai = it.car;
       const seg = findSegment(segments, ai.z);
-      const base = projectOn(byIndex, seg, ai.z);
-      if (!base) continue;
-      const spot = { ...base, screenX: base.screenX + ai.x * base.screenW };
+      let base = it.depth < CONFIG.race.nearDepthM ? null : projectOn(byIndex, seg, ai.z);
+      let spot;
+      if (base) {
+        spot = { ...base, screenX: base.screenX + ai.x * base.screenW };
+      } else {
+        const lane = projectAhead(segments, camera, viewport, it.depth);
+        if (!lane) continue;
+        base = { clipY: viewport.height };
+        spot = { ...lane, screenX: lane.screenX + (ai.x - camera.x) * lane.screenW };
+      }
       const frame = spriteForSteer(ai.steer);
       const spinning = ai.spin > 0;
       if (spinning && Math.floor(ai.spin * 10) % 2 === 0) continue; // blink while spun
