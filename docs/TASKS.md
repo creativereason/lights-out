@@ -101,6 +101,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | T-312 | Valle track pass: back straight 1,219 to about 950 m, flat-out kink and crest at its start, denser trackside (trees, marshals, hoardings, tyre walls), more grandstands (T1, T7 hairpin, main straight left), recalibrate `referenceLapS` | M | M | T-301 | in-progress | claude/sonnet, 2026-12-19 | Brief: `docs/tasks/T-312.md`. Brian: straights feel long, not enough going on. Leaves 0 to 400 m left of the main straight for the pit lane |
 | T-313 | 3D grandstands and hoardings: fascia, raked seating, roof, end caps, projected with the road; move side-on drawing to `src/engine/sideOn.js` | H | M | T-308 | in-progress | claude/opus, 2026-12-19 | Brief: `docs/tasks/T-313.md`. From Brian's title-screen screenshot: stands read as a flat wall |
 | T-314 | Pit lane, visual only: lane band in `road.js`, pit wall, garages in team colours | H | M | T-312, T-313 | todo |  | Brief sketch: `docs/tasks/T-314.md`. Refresh before dispatch. Usable stop is T-601 |
+| T-315 | Forgiving track limits: kerb and a small margin are drivable with a light penalty; grass slows hard but you can drive back on; reset only when stuck; no 3 s hold after rejoining yourself | M | S | T-111, T-310 | todo |  | Brief: `docs/tasks/T-315.md`. Brian playtest: slightly over the lines and the car is stuck. Today `|x| > 1` kills throttle, steering fades with speed, then a 3 s hold |
 
 ## Later
 
