@@ -2,6 +2,22 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · Track, limits, AI and stands merged and live
+
+**Done (all pushed; Brian asked for a push after every task)**
+- T-312 track pass: 3,930 m, back straight 949 m with a kink and crest, 168 props, stands at T1, T7 hairpin and main straight left.
+- T-315 track limits by surface: kerb margin, escapable grass, gravel traps (right of T1, T4, T7, T11), wall limit, hold only after a reset.
+- T-316 competitive AI: same car, aero and battery per AI car, real braking plan; Normal is +1% to +4% off a simulated good human (63.3 s); `referenceLapS` 64.4.
+- T-313 3D stands and hoardings in `src/engine/sideOn.js`.
+
+**Next**
+- T-314 pit lane is ready (refresh the brief: left of the main straight 0 to 400 m is clear; use `sideOn.js` boxes for pit wall and garages; road band like the T-315 run-off band).
+- T-317 AI follow-ups and T-208 touch HUD layout both edit `main.js`: run one at a time. Then T-206 mobile shell.
+
+**Know this**
+- A good lap is now about 1:03 to 1:04; Brian's yardstick was 1:20 to 2:00. If he wants longer laps, lengthen the T1 to T6 section rather than the straights.
+- Headless screenshots of a race auto-pause (focus loss): press Escape in the script, or use puppeteer.
+
 ## 2026-12-19 · claude/opus (orchestrator) · T-205 merged; track and stands wave started
 
 **Done**
