@@ -20,6 +20,8 @@ import { deriveEvents } from './hud/events.js';
 import { createLowerThirds } from './hud/lowerthirds.js';
 import { createStartSound } from './audio/startSound.js';
 import { createImpactSound } from './audio/impactSound.js';
+import { createEngineSound, crowdLevel, nearestSpriteDistances } from './audio/engineSound.js';
+import { sharedAudioContext } from './audio/audioContext.js';
 import { createStart } from './game/start.js';
 import { placeProps } from './game/props.js';
 import { drawSideOn } from './engine/sideOn.js';
@@ -98,11 +100,32 @@ const titleMenu = createMenu([
 const touch = createTouch(canvas);
 const touchZones = touchLayout(viewport);
 const input = createInput(window, CONFIG.input, undefined, touch);
-const startSound = createStartSound();
-const impactSound = createImpactSound();
+const audioContext = sharedAudioContext(); // one context for every sound module
+const startSound = createStartSound(CONFIG.audio, audioContext);
+const impactSound = createImpactSound(CONFIG.audio, audioContext);
+const engineSound = createEngineSound(CONFIG.audio, audioContext);
+const grandstandDistance = nearestSpriteDistances(segments, segLen); // per segment, computed once (T-602)
 function applySound() {
   startSound.setMuted(!settings.sound);
   impactSound.setMuted(!settings.sound);
+  engineSound.setMuted(!settings.sound);
+}
+// Once per rendered frame. Sound runs in quali and race only; pause, title, finish and results fade it out.
+function updateEngineSound() {
+  const { screen, overlay } = screens.state();
+  const active = (screen === 'quali' || screen === 'race') && overlay === null;
+  const phase = screen === 'race' ? start.state().phase : 'go';
+  const aeroOpen = playerAero().state().open;
+  engineSound.update({
+    speed: car.speed,
+    maxSpeed: CONFIG.car.maxSpeed,
+    throttle: input.state.throttle,
+    boost: input.state.boost,
+    open: Boolean(aeroOpen),
+    crowd: crowdLevel(grandstandDistance[findSegment(segments, car.z).index]),
+    duck: phase === 'lights' || phase === 'hold',
+    active,
+  });
 }
 applySound();
 const weekend = createWeekend(teams.teams);
@@ -526,6 +549,7 @@ function update(dt) {
 const unlockAudio = () => {
   startSound.unlock();
   impactSound.unlock();
+  engineSound.unlock();
 };
 window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pointerdown', unlockAudio);
@@ -848,6 +872,7 @@ function drawPerf() {
 }
 
 function render() {
+  updateEngineSound();
   if (!perfOn) return renderFrame();
   const t0 = performance.now();
   renderFrame();

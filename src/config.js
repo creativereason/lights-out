@@ -298,6 +298,23 @@ export const CONFIG = {
     spinSeconds: 0.5, spinCutoffHz: 400, spinGain: 1, // heavier crunch when a car spins
     propSeconds: 0.08, propCutoffHz: 2500, propGain: 0.7, // sharp knock on a prop hit
     impactMinGapSeconds: 0.12, // min gap per cue kind, so repeated contact does not spam
+    // Sound bed (T-602): engine, wind, crowd. Gains multiply `volume`.
+    engine: {
+      gears: 7, idleHz: 90, topHz: 600,
+      gearLowFrac: 0.45, // pitch right after a shift, as a share of the gear's range
+      gearScaleMin: 0.6, // first gear tops out at this share of the top pitch; the last gear at 1
+      subRatio: 0.502, // detuned square oscillator, as a ratio of the saw pitch
+      sawGain: 0.5, squareGain: 0.35, boostEdgeGain: 0.2, // boost adds to the square
+      cutoffMinHz: 500, cutoffMaxHz: 2600, boostCutoffMul: 1.35, // low-pass opens with throttle
+      gain: 0.45, coastGain: 0.5, // coast = no throttle, as a share of `gain`
+    },
+    wind: { gain: 0.35, openGain: 0.1, cutoffMinHz: 300, cutoffMaxHz: 3500, q: 0.7 }, // rises with (speed/max)^2
+    crowd: {
+      gain: 0.3, bandHz: 900, q: 0.8, nearM: 40, farM: 260, // full level inside nearM, silent past farM
+      swellSeconds: 2.5, swellMin: 0.55, // new random swell target every swellSeconds, from swellMin to 1
+    },
+    duck: 0.5, // engine and wind level while the start lights are showing
+    paramSeconds: 0.06, fadeSeconds: 0.2, // setTargetAtTime time constants: per-frame params, pause fade
   },
 
   // T-505: starting grid and results cards (ui/cards.js). Was a LAYOUT const in that file.
