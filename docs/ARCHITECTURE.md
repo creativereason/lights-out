@@ -17,7 +17,16 @@ src/
   game/car.js          player car physics
   game/ai.js           opponent driving (M3)
   game/race.js         sessions, laps, positions, timing (M3)
-  hud/hud.js           timing tower, meters, lights, lower thirds
+  game/aero.js         active aero state and physics modifiers (M4)
+  game/battery.js      harvest, boost, overtake boost (M4)
+  game/session.js      qualifying and the grid it sets (M5)
+  game/finish.js       finish sequence timing (M5)
+  input/gamepad.js     Gamepad API reader, merged by input.js (M2)
+  hud/meters.js        aero and battery meters (M4)
+  hud/tower.js, lights.js, lowerthirds.js, events.js, format.js   broadcast HUD (M5)
+  hud/hud.js           one drawHud facade over the hud modules (M5)
+  ui/screens.js        screen state machine and menu model (M7)
+  ui/controls.js, cards.js, finishScene.js, title.js, settings.js   screens
   theme/broadcast.js   colors and fonts for the Broadcast refined look
   data/tracks/*.json   circuits
   data/teams.json      teams and livery colors
@@ -265,3 +274,285 @@ Props: for each car, check `segment.sprites` of the segment under it and the nex
 ## Track data
 
 `src/data/tracks/valle.json` holds 22 sections (11 straights, 11 corners) totaling 4,200 m, plus sectors, aero zones, a first pass at prop placement, and backdrop layer names. Each section has `length_m`, `curve`, `elev_start_m`, `elev_end_m`, and for corners `dir`, `angle_deg`, `radius_m`, `apex_kmh`. The geometry was generated from real angles and radii, so the lap closes.
+
+## v1 contracts (M4, M5, M7)
+
+These contracts cover everything left for v1. Config blocks and theme keys for all of them are listed in `v1 config blocks` below. The orchestrator adds them to `src/config.js` and `src/theme/broadcast.js` before the first v1 wave, as it did for M3, so parallel tasks only change values inside their own block.
+
+### Who edits what
+
+- `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
+- `src/game/car.js`: T-401 only.
+- `src/input/input.js`: T-201 only.
+- `src/theme/broadcast.js`: keys are pre-added; T-505 changes values and swaps hard-coded colors for theme keys in the hud and ui modules.
+- Every other new file has one owning task, named in its section.
+- Pure logic modules (`aero`, `battery`, `session`, `finish`, `gamepad` parsing, `hud/format`, `hud/events`, `hud/lowerthirds`, `ui/screens`, `ui/settings` logic) import no DOM, canvas, `window`, `navigator`, `performance.now` or `Math.random`. They are tested in Vitest with plain objects. Drawing modules take a `ctx` and are checked by eye.
+
+### Car modifiers (car.js, T-401)
+
+```js
+// Mods: { accelScale, maxSpeedScale, centrifugalScale, steerScale }, every field defaults to 1.
+export const NO_MODS = { accelScale: 1, maxSpeedScale: 1, centrifugalScale: 1, steerScale: 1 };
+export function combineMods(...mods) // multiplies each field; undefined entries are skipped
+
+// Car.update gains an optional 4th argument:
+//   update(dt, inputState, segment, mods = NO_MODS)
+// accel uses cfg.accel * accelScale. The throttle speed cap is cfg.maxSpeed * maxSpeedScale. The curve push uses
+// cfg.centrifugal * centrifugalScale. Steering uses cfg.steerRate * steerScale. speedRatio stays speed / cfg.maxSpeed
+// (the unscaled value), so it may pass 1 under boost. With no 4th argument the car behaves exactly as before.
+
+export function spriteForSteer(steer, aeroOpen = false, config = CONFIG.car)
+// aeroOpen true and |steer| <= threshold returns { name: 'car/rear-open', flip: false }. Turn frames and the closed
+// frame are unchanged. Existing two-argument callers that pass a config object as arg 2 must be updated by T-401.
+```
+
+AI cars never pass `mods`. They stay closed and boost-free in v1.
+
+### game/aero.js (T-401)
+
+```js
+export function createAero(config = CONFIG.aero) // returns Aero
+// Aero: {
+//   update(dt, { want, inZone, brake })   once per fixed step. want = input.state.aero, inZone = segment.aeroZone
+//   state()                               { open: boolean, amount: 0..1, inZone, armed }
+//   modifiers()                           Mods, blended by amount
+//   reset()                               closed, amount 0
+// }
+```
+
+`open` is true when `want && inZone && brake < autoCloseBrake`. `amount` moves toward 1 when open and toward 0 otherwise, at `1 / switchSeconds` per second. `armed` is `want && !inZone` (the toggle is on and waiting for a zone). Open mode is the low-drag straight mode: `modifiers()` lerps from `NO_MODS` to `{ accelScale: openAccelScale, maxSpeedScale: openMaxSpeedScale, centrifugalScale: openCentrifugalScale, steerScale: openSteerScale }` by `amount`. Closed mode is the default downforce mode, so a missed toggle never costs speed in a corner. Zones come from `valle.json` sections with `aero_zone` (`segment.aeroZone`).
+
+### game/battery.js (T-402)
+
+```js
+export function createBattery(config = CONFIG.battery) // returns Battery
+// Battery: {
+//   update(dt, { brake, throttle, speed, boost, gapAhead })
+//   state()       { charge: 0..1, boosting, overtake, empty, low }
+//   modifiers()   Mods, NO_MODS unless boosting
+//   reset()       charge = startCharge
+// }
+```
+
+`charge` is a unitless 0..1. Harvest: while `brake > 0`, `charge += harvestPerSecond * brake * min(1, speed / harvestRefSpeed) * dt`. Boost: `boosting` is true when `boost && throttle > 0 && charge > minToBoost`; then `charge -= drainPerSecond * dt` (never below 0). `overtake` is true while boosting and `gapAhead != null && gapAhead <= overtakeGapS` (`gapAhead` is the player's `RaceCar.gapAhead`). Boost modifiers are `{ accelScale: boostAccelScale, maxSpeedScale: boostMaxSpeedScale }`. Overtake modifiers are `{ accelScale: overtakeAccelScale, maxSpeedScale: overtakeMaxSpeedScale }`. `empty` is `charge <= minToBoost`. `low` is `charge <= lowWarn`. Charge clamps to `[0, 1]`. The battery never changes `car.speed` directly. The player alone uses it in v1.
+
+### hud/meters.js (T-403)
+
+```js
+export function meterLayout(viewport, config = CONFIG.meters) // { aero: Rect, battery: Rect }, Rect = { x, y, w, h }
+export function batteryColor(state, theme, nowS) // string; accent normally, warn when low (flashes at flashHz), boost color while boosting
+export function drawMeters(ctx, viewport, theme, data, nowS = 0) // draws both meters
+// data: { aero: Aero.state(), battery: Battery.state(), device: 'keyboard' | 'pad' }
+```
+
+Layout and `batteryColor` are pure and tested. The aero meter is a labelled pill: `OPEN` (accent), `CLOSED` (neutral) or `ARMED` (outline), with a thin bar for `amount`. The battery meter is a horizontal bar with a `BOOST` or `OVERTAKE` tag while active. Colors come from `theme.hud`.
+
+### input/gamepad.js (T-201)
+
+```js
+export function readPad(pad, rest, config = CONFIG.input.pad) // returns PadState | null
+// PadState: { steer, throttle, brake, buttons: { aero, boost, pause, confirm, back, controls, up, down, left, right } }
+//   steer -1..1, throttle and brake 0..1, every button a boolean (held)
+export function pickPad(pads) // first connected gamepad or null; pads is navigator.getGamepads() output
+export function createPadRest() // { captured: false, values: {} }; readPad fills it on the first reading of a pad
+```
+
+`createInput(target = window, config = CONFIG.input, getPads = () => navigator.getGamepads?.() ?? [])` merges the pad into the same state. `Input.state` keeps `{ steer, throttle, brake, aero, boost }` and gains `device: 'keyboard' | 'pad'`. When `pickPad(getPads())` returns a pad, `device` is `'pad'` and the pad owns steer, throttle and brake (0 when idle, even with arrow keys down). Pad buttons feed `aero` (toggle on press, like Space), `boost` (held) and `pressed()`. Keyboard presses for aero, boost and pause still work with a pad connected. `pressed(action)` gains these actions, from keys and pad buttons: `'confirm'` (Enter; pad A), `'back'` (Backspace; pad B), `'controls'` (C; pad Back), `'up'`, `'down'`, `'left'`, `'right'` (arrows and WASD presses; pad d-pad). `'pause'` stays Esc or P, pad Start. Screens decide what `pause` and `back` mean in context. Axis map and button indices live in `CONFIG.input.pad`. The rest value of each throttle and brake axis is the first reading after the pad connects (wheels often rest at -1 or +1). Full throw is 1. With a `standard` mapped pad, triggers 6 and 7 read through `button.value`.
+
+### Broadcast HUD (T-502)
+
+```js
+// hud/format.js (pure)
+export function formatTime(seconds)                // '1:14.382', or '--:--.---' for null
+export function formatGap(seconds)                 // '+1.482', '' for null
+export function shortName(name, chars = CONFIG.tower.nameChars) // 'KOV'
+export function towerRows(raceState, playerId, config = CONFIG.tower) // TowerRow[]
+// TowerRow: { position, id, code, team, color, isPlayer, gap, lapText }  gap is gapLeader for the leader row blank, else gapAhead
+
+// hud/events.js (pure)
+export function deriveEvents(prev, next, playerId) // LowerThirdEvent[]; prev may be null
+// LowerThirdEvent: { kind: 'fastest-lap' | 'personal-best' | 'overtake' | 'penalty' | 'final-lap', title, subtitle, id }
+
+// hud/lowerthirds.js (pure queue)
+export function createLowerThirds(config = CONFIG.lowerThirds) // returns LowerThirds
+// LowerThirds: { push(event), update(dt), current() }   current(): { event, age, alpha: 0..1, slide: 0..1 } | null
+//   one card at a time, FIFO, each shown for showSeconds with fadeSeconds in and out; a duplicate id is dropped
+
+// hud/tower.js, hud/lights.js (drawing)
+export function drawTower(ctx, viewport, theme, rows, config = CONFIG.tower)
+export function drawLowerThird(ctx, viewport, theme, current)
+export function drawLights(ctx, viewport, theme, startState, config = CONFIG.lights) // five circles from Start.state().lightsOn
+```
+
+`deriveEvents` compares two `Race.state()` snapshots: a new best lap for any car is `fastest-lap` when it is the overall best, `personal-best` for the player otherwise; a position change of the player is `overtake` (gained) only; a new `penalty` is `penalty`; the leader starting the last lap is `final-lap` once. Event ids are `${kind}:${carId}:${lap}`.
+
+### hud/hud.js (T-506)
+
+```js
+export function drawHud(ctx, viewport, theme, hud, nowS) // draws tower, meters, lights, lower third and the lap and speed readout
+// hud: { race: Race.state(), playerId, start: Start.state(), aero, battery, device, lowerThird, speed, lapTime, showTower }
+```
+
+This file only composes the modules above. T-506 writes it. Until then `main.js` imports `meters.js`, `tower.js` and `lights.js` directly.
+
+### game/session.js (T-501)
+
+```js
+export function aiQualifyingTime(opponentIndex, config = CONFIG.session) // seconds
+export function buildGrid(times) // times: [{ id, name, team, isPlayer, time, opponentIndex }] -> GridRow[] sorted by time, slot 0 is pole
+// GridRow: { slot, id, name, team, isPlayer, time, opponentIndex }   opponentIndex is null for the player
+
+export function createQualifying(lapLength, config = CONFIG.session) // returns Qualifying
+// Qualifying: {
+//   start()                          rolling start state; the car should be placed with qualifyingStart()
+//   update(dt, { z, speed })          once per fixed step; z is the lap-wrapped position
+//   skip()                           ends the session with no time set (player times as dnf)
+//   state()                          { phase: 'ready' | 'out' | 'timed' | 'done', elapsed, lapTime, bestLap, timeLeft }
+//   result()                         { playerTime: number | null } once phase is 'done', else null
+// }
+export function qualifyingStart(lapLength, config = CONFIG.session) // { z, x, speed } for the player car
+
+export function createWeekend(teams, config = CONFIG.session) // returns Weekend
+// Weekend: {
+//   finishQualifying(playerTime)     builds the grid from AI times and the player's time (null sorts last)
+//   grid()                           GridRow[] | null
+//   playerSlot()                     number | null
+//   reset()
+// }
+```
+
+`aiQualifyingTime(i) = referenceLapS / skills[i] + aiOffsetsS[i]`, using `CONFIG.ai.skills`. It is deterministic, so no AI car is simulated during qualifying. Phases: `ready` until `start()`, `out` while the car runs up to the line, `timed` after it crosses the line (the lap clock runs), `done` when one full lap is timed, when `maxSeconds` of `elapsed` pass (then `playerTime` is null), or on `skip()`. Distance uses wrapped `z` deltas as `race.js` does, so a reset does not double count. `createWeekend` takes the `teams` array from `teams.json`, finds the player team by driver `"You"`, and gives each AI team an `opponentIndex` in team order, matching T-306. The grid rows feed `gridPosition(slot, ...)`, and T-506 replaces the fixed `CONFIG.race.playerSlot`.
+
+### game/finish.js (T-504)
+
+```js
+export function createFinish(config = CONFIG.finish) // returns Finish
+// Finish: {
+//   start(position)       begin; position is the player's classified position
+//   update(dt)            once per fixed step
+//   skip()                jump to 'done'
+//   state()               { phase: 'idle' | 'flag' | 'cut' | 'parc' | 'done', t, phaseT, progress, position }
+// }
+```
+
+Phases and lengths come from `CONFIG.finish`: `flag` (`flagS`, normal view with the chequered flag overlay), `cut` (`cutS`, side-view scene), `parc` (`parcS`, car at rest, parc fermé board), then `done`. `progress` is 0..1 inside the current phase. The finish sequence starts when `Race.state().phase` becomes `'over'`. Owner of the sequence state is `finish.js`; owner of its drawing is `ui/finishScene.js`; owner of the hook-up is T-506. During `flag` and `cut` the player car coasts with `throttle 0` and `brake 0.3`, and the AI keep driving.
+
+```js
+// ui/finishScene.js (drawing)
+export function drawChequeredFlag(ctx, viewport, theme, progress)            // waving flag overlay for the 'flag' phase
+export function drawSideCut(ctx, viewport, theme, progress, { color, open })  // 'cut': side car slides across, uses car/side-open or car/side-closed
+export function drawParcFerme(ctx, viewport, theme, progress, { position, name, time, color }) // 'parc'
+```
+
+### ui/cards.js (T-503)
+
+```js
+export function gridCardRows(grid) // GridRow[] -> [{ slot, text, code, color, isPlayer, timeText }]
+export function resultsCardRows(results) // ResultRow[] -> [{ position, code, color, isPlayer, timeText, bestText, penaltyText }]
+export function drawGridCard(ctx, viewport, theme, rows, { title, hint })    // two-column starting grid, player row highlighted
+export function drawResultsCard(ctx, viewport, theme, rows, { title, hint }) // classification table, player row highlighted
+```
+
+Row builders are pure and tested. `timeText` uses `formatTime` from `hud/format.js` and a gap form for results (`+3.214`). A row with `finished` false shows `DNF`. The cards draw on the same canvas over a dimmed frame.
+
+### ui/controls.js (T-202)
+
+```js
+export function controlsRows(device = 'keyboard', config = CONFIG.input) // [{ action, keys }]  pure
+export function drawControlsScreen(ctx, viewport, theme, rows, { title, hint })
+```
+
+Rows: steer, throttle, brake, aero, boost, pause, controls. For `'pad'` the keys column names the configured buttons ('A', 'RT') from `CONFIG.input.pad.labels`. No `main.js` edit; T-701 owns the key hook.
+
+### ui/screens.js, ui/title.js, ui/settings.js (T-701)
+
+```js
+// screens.js (pure)
+export function createScreens(initial = 'title') // returns Screens
+// Screens: {
+//   state()          { screen, overlay }   screen: 'title' | 'quali' | 'grid' | 'race' | 'finish' | 'results'; overlay: null | 'controls' | 'settings' | 'pause'
+//   send(event)      returns true if the event changed state. Events: 'start' | 'qualiDone' | 'go' | 'raceOver' | 'finishDone' | 'restart' | 'toTitle' | 'openControls' | 'openSettings' | 'back' | 'pause'
+//   isPlaying()      true when screen is 'quali' or 'race' and overlay is null (the car may move)
+//   isRacing()       true when screen is 'race' and overlay is null
+// }
+export function createMenu(items) // items: [{ id, label, kind: 'action' | 'choice', options? }] -> Menu
+// Menu: { index, move(delta), activate() -> id | null, change(delta) -> { id, value } | null, value(id), setValue(id, v), items }
+```
+
+Transitions: `title` --start--> `quali` --qualiDone--> `grid` --go--> `race` --raceOver--> `finish` --finishDone--> `results` --restart--> `quali` or --toTitle--> `title`. `openControls` and `openSettings` set the overlay from `title`, `quali` (controls only), `race` (controls only) or `pause`. `pause` toggles the `'pause'` overlay in `quali` and `race`; `back` closes any overlay, or from `grid` does nothing. In `finish`, `back` or `restart` maps to `finishDone` (skip). The main loop calls `finish.update` only in `finish`, `race.update` only when `isRacing()`.
+
+```js
+// settings.js (pure, storage injected)
+export function loadSettings(storage, config = CONFIG.settings) // Settings
+export function saveSettings(storage, settings, config = CONFIG.settings) // void; storage is anything with getItem and setItem; failures are swallowed
+export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.settings) // CONFIG.ai copy with skills scaled by the difficulty and capped at maxSkill
+// Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard' }
+// title.js, settings.js (drawing)
+export function drawTitle(ctx, viewport, theme, menu, nowS)
+export function drawSettings(ctx, viewport, theme, menu, device)
+```
+
+`main.js` gives `race` `laps: settings.laps` through the race config copy, and `aiConfigFor` to `buildPaceMap` and `createAiCar`. Settings are saved on leaving the settings overlay.
+
+### Integration summary
+
+| Task | Edits `main.js` | What it wires |
+| --- | --- | --- |
+| T-306 | yes | M3 race (existing) |
+| T-404 | yes | aero, battery, meters, `mods` into `car.update`, `rear-open` sprite |
+| T-506 | yes | qualifying and grid from `createWeekend`, tower, lights, lower thirds via `drawHud`, grid and results cards, finish sequence |
+| T-701 | yes | screen state machine, title, settings, controls overlay, pause overlay, restart |
+| T-702 | small | measured fixes only, after T-701 |
+
+Gamepad (T-201) needs no `main.js` edit: `createInput` default arguments already read the pad.
+
+## v1 config blocks
+
+New blocks in `src/config.js` and new theme keys. Names are fixed, values are starting points. The orchestrator pre-adds all of them.
+
+```js
+aero: {
+  switchSeconds: 0.4, autoCloseBrake: 0.3,
+  openAccelScale: 1.1, openMaxSpeedScale: 1.06, openCentrifugalScale: 1.35, openSteerScale: 0.85,
+},
+battery: {
+  startCharge: 0.5, harvestPerSecond: 0.25, harvestRefSpeed: 60, drainPerSecond: 0.2, minToBoost: 0.02, lowWarn: 0.15,
+  boostAccelScale: 1.5, boostMaxSpeedScale: 1.04,
+  overtakeGapS: 1, overtakeAccelScale: 1.8, overtakeMaxSpeedScale: 1.08,
+},
+meters: { pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12 },
+tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
+lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
+lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
+input: { // extends the existing keys
+  pad: {
+    deadzone: 0.08, steerAxis: 0, throttleAxis: 2, brakeAxis: 3, // used when the pad is not 'standard' mapped
+    triggerThrottle: 7, triggerBrake: 6, // standard mapping: button.value
+    buttons: { aero: 2, boost: 5, pause: 9, confirm: 0, back: 1, controls: 8, up: 12, down: 13, left: 14, right: 15 },
+    labels: { aero: 'X', boost: 'RB', pause: 'Start', confirm: 'A', back: 'B', controls: 'Back', throttle: 'RT', brake: 'LT', steer: 'Left stick' },
+  },
+},
+session: {
+  referenceLapS: 74, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
+  runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
+},
+finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
+settings: {
+  storageKey: 'lights-out.settings.v1',
+  laps: { min: 1, max: 5, default: 3 },
+  difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.04 }, maxSkill: 1.02 },
+},
+screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
+```
+
+Theme keys, added to `BROADCAST` in `src/theme/broadcast.js`:
+
+```js
+hud: {
+  panel: 'rgba(13, 17, 23, 0.78)', panelEdge: '#2A3340', text: '#E6EFF6', textDim: '#9AA8B6',
+  accent: '#1FA39A', warn: '#E9803A', boost: '#E8B53A', danger: '#D94545', player: '#E8B53A',
+  fontFamily: 'system-ui, sans-serif', numberFamily: 'ui-monospace, Menlo, Consolas, monospace',
+},
+```
+
+Lap count: `CONFIG.race.laps` stays the default. T-701 passes `settings.laps` in a config copy. The player's grid slot comes from `Weekend.playerSlot()`; `CONFIG.race.playerSlot` is the fallback when qualifying is skipped.
