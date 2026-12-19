@@ -7,6 +7,8 @@ export const BROADCAST = {
     haze: '#E6EFF6',
     // 'light' and 'dark' match Segment.color, alternating every rumbleLength segments.
     grass: { light: '#77A781', dark: '#6E9E79' },
+    gravel: { light: '#D8C48F', dark: '#CDB87F' }, // run-off traps (T-315)
+    runoff: { light: '#383C44', dark: '#33373F' }, // asphalt run-off, darker than the road
     asphalt: { light: '#42464E', dark: '#3D4149' },
     kerb: { light: '#FFFFFF', dark: '#D94545' },
     edgeLine: '#FFFFFF',

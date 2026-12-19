@@ -24,6 +24,7 @@ export const CONFIG = {
     hazeAbove: 40, // px of haze band above the horizon, fading to sky
     hazeBelow: 24, // px of haze band below the horizon, fading over the ground
     hazeAlpha: 0.6, // haze opacity at the horizon line
+    runoffDrawWidth: 2.2, // half-widths from the centre line to the outer edge of a gravel or asphalt run-off band
   },
 
   // Keyboard steering ramp (T-102).
@@ -64,9 +65,16 @@ export const CONFIG = {
     // Share of drag applied while on throttle. 0.4 costs 3.6 m/s^2 of the 14 m/s^2 accel at 95 m/s,
     // so top speed is approached smoothly; maxSpeed still caps it.
     throttleDragShare: 0.4,
-    offRoadDecel: 30,
-    offRoadHold: 3, // seconds throttle stays ignored after the car is back on the road
-    offLimit: 4, // seconds off the road before a reset behind the exit
+    // Surfaces (T-315). x is in road half-widths; kerbEdge..wallEdge is run-off, past wallEdge resets at once.
+    kerbEdge: 1.25, wallEdge: 2.5,
+    kerbDrag: 3, kerbMaxSpeedScale: 0.92, // m/s^2 extra decel, share of top speed
+    grassAccel: 5, grassMaxSpeed: 25, grassOverDecel: 20, grassDecel: 6, // escapable
+    gravelDecel: 35, gravelAccel: 1, gravelMaxSpeed: 5, gravelSteerScale: 0.3, // a trap
+    gravelStuckSpeed: 3, gravelLimit: 1.5, // seconds stuck below that speed before a reset
+    asphaltMaxSpeedScale: 0.85,
+    minSteerSpeedRatio: 0.5, minSteerSpeed: 1, // a slow car off the track can still turn back
+    offRoadHold: 1.5, // seconds throttle stays ignored after a reset (not after rejoining)
+    offLimit: 4, // seconds on grass before a reset behind the exit
     resetBack: 80, // meters behind the exit z when the off-road limit is reached
     // Half-widths per second at maxSpeed and full steer. 0.7 reaches the edge in about 1.4 s.
     // 2.2 crossed a half-width in under half a second.

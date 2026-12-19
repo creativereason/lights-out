@@ -115,12 +115,12 @@ describe('createAiCar', () => {
     const segments = buildSegments(track);
     const car = createAiCar(team, 0);
     car.z = 500;
-    car.x = 1.2;
+    car.x = 1.6;
     car.speed = 30;
     car.update(DT, segments, { pace: buildPaceMap(track, segments), cars: [] });
     expect(car.leftZ).not.toBeNull();
     for (let i = 0; i < 60 * 5; i++) {
-      car.x = 1.2;
+      car.x = 1.6;
       car.update(DT, segments, { cars: [] });
       if (car.hold > 0) break;
     }
