@@ -25,6 +25,16 @@ const KEYBOARD_KEYS = {
   controls: 'C',
 };
 
+const TOUCH_KEYS = {
+  steer: 'Drag on the left side',
+  throttle: 'Hold lower right pedal',
+  brake: 'Hold the pedal beside it',
+  aero: 'Aero button',
+  boost: 'Hold Boost button',
+  pause: 'Pause button, top right',
+  controls: 'Title menu',
+};
+
 // Pad keys come from config.pad.labels. A missing label falls back to the action name.
 export function controlsRows(device = 'keyboard', config = CONFIG.input) {
   return ACTIONS.map((action) => {
@@ -32,6 +42,7 @@ export function controlsRows(device = 'keyboard', config = CONFIG.input) {
       const label = config?.pad?.labels?.[action];
       return { action, keys: label ? String(label) : action };
     }
+    if (device === 'touch') return { action, keys: TOUCH_KEYS[action] };
     return { action, keys: KEYBOARD_KEYS[action] };
   });
 }

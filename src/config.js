@@ -44,6 +44,8 @@ export const CONFIG = {
         pause: { x: 900, y: 12, w: 48, h: 48 },
       },
       alpha: 0.28, activeAlpha: 0.55,
+      // T-205 overlay drawing, canvas px
+      radius: 14, labelSize: 14, arrowSize: 22, edgeAlpha: 0.7, pauseBarW: 5, pauseBarH: 18, pauseBarGap: 6,
     },
   },
 
@@ -201,6 +203,8 @@ export const CONFIG = {
     qualiBannerY: 20, qualiBannerW: 500, qualiBannerH: 78, qualiTitleSize: 20, qualiTextSize: 15, // qualifying banner, px
     gridTitle: 'Starting grid', gridHint: 'Enter to start the race',
     resultsTitle: 'Results', resultsHint: 'Enter to race again · Backspace for title',
+    gridHintTouch: 'Tap to start the race', resultsHintTouch: 'Tap to race again · Back for title',
+    hintTouch: 'Drag left to steer · pedals throttle/brake · Aero · Boost · II pause', hintTouchSkip: 'Tap to skip',
     debugQualiOffsetS: 0.4, // ?stage=grid gives the player this much over the reference lap
     debugMaxRaceS: 600, // ?stage=finish and later fast-forward at most this long
     debugAfterPhaseS: 1, // ?stage=cut|parc lands this far into that phase
@@ -211,6 +215,12 @@ export const CONFIG = {
     titleText: 'LIGHTS OUT', subtitleText: 'Valle Grand Prix', titleSize: 72, titleY: 150, titleRuleW: 220, subtitleSize: 20, // px
     titleDimTop: 0.4, titleDimBottom: 0.55, menuTop: 230, pressSize: 18, pressGap: 28,
     cruiseMps: 40, // title backdrop drift speed
+    touchBack: { x: 12, y: 12, w: 110, h: 44 }, // T-205 back button on touch, canvas px (settings, results)
+    touchBackText: 'Back',
+    tapPromptTouch: 'Tap to start', tapPromptPad: 'Press A', tapPromptKeyboard: 'Press Enter',
+    settingsHintTouch: 'Tap a row · tap left or right side to change',
+    settingsHintPad: 'D-pad to change · B to go back', settingsHintKeyboard: 'Up/Down select · Left/Right change · Backspace back',
+    settingsSideRatio: 1 / 3, // a settings row's left and right share that decrease and increase
   },
 
   // Start-lights sound (T-309). Web Audio synth, no files. Peak gain is volume.

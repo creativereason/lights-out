@@ -3,7 +3,7 @@
 
 import { CONFIG } from '../config.js';
 import { createMenu } from './screens.js';
-import { drawMenuPanel } from './title.js';
+import { drawMenuPanel, menuRowRects, rowIndexAt } from './title.js';
 
 export function defaultSettings(config = CONFIG.settings) {
   return { laps: config.laps.default, difficulty: config.difficulty.default, sound: config.sound.default };
@@ -59,7 +59,29 @@ export function settingsFromMenu(menu) {
   return { laps: menu.value('laps'), difficulty: menu.value('difficulty'), sound: menu.value('sound') === 'on' };
 }
 
+const SETTINGS_PANEL = { title: 'Settings', hint: 'hint' }; // truthy: the panel has a title row and a hint row
+
+export function settingsRowRects(viewport, menu) {
+  return menuRowRects(viewport, menu, SETTINGS_PANEL).rows;
+}
+
+// What a tap on the settings panel does: { index, delta, back }. index is -1 when no row was hit.
+// delta is -1 on the left share of a choice row, +1 on the right share, 0 in the middle.
+// back is true on an action row (the Back row).
+export function settingsTap(viewport, menu, tap, config = CONFIG.screens) {
+  const rects = settingsRowRects(viewport, menu);
+  const index = rowIndexAt(rects, tap.x, tap.y);
+  if (index < 0) return { index: -1, delta: 0, back: false };
+  const item = menu.items[index];
+  if (item.kind !== 'choice') return { index, delta: 0, back: true };
+  const r = rects[index];
+  const side = r.w * config.settingsSideRatio;
+  const delta = tap.x < r.x + side ? -1 : tap.x > r.x + r.w - side ? 1 : 0;
+  return { index, delta, back: false };
+}
+
 export function drawSettings(ctx, viewport, theme, menu, device = 'keyboard') {
-  const hint = device === 'pad' ? 'D-pad to change · B to go back' : 'Up/Down select · Left/Right change · Backspace back';
-  drawMenuPanel(ctx, viewport, theme, menu, { title: 'Settings', hint });
+  const cfg = CONFIG.screens;
+  const hint = device === 'touch' ? cfg.settingsHintTouch : device === 'pad' ? cfg.settingsHintPad : cfg.settingsHintKeyboard;
+  drawMenuPanel(ctx, viewport, theme, menu, { title: SETTINGS_PANEL.title, hint });
 }

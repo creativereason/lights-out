@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import valle from './data/tracks/valle.json';
 import teams from './data/teams.json';
 import { createInput } from './input/input.js';
+import { createTouch, touchLayout, readTouch } from './input/touch.js';
 import { startLoop } from './engine/loop.js';
 import { buildSegments, findSegment, projectAhead, renderRoad, renderSky, renderHaze, horizonY } from './engine/road.js';
 import { loadSprites, drawSprite, getSprite, spriteCacheSize } from './engine/sprites.js';
@@ -31,8 +32,9 @@ import { drawChequeredFlag, drawSideCut, drawParcFerme } from './ui/finishScene.
 import { BROADCAST } from './theme/broadcast.js';
 import { createScreens } from './ui/screens.js';
 import { createMenu } from './ui/screens.js';
-import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings } from './ui/settings.js';
-import { drawTitle } from './ui/title.js';
+import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
+import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
+import { drawTouchOverlay, drawBackButton, touchBackRect, pointInRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
 
 const canvas = document.getElementById('game');
@@ -85,7 +87,9 @@ const titleMenu = createMenu([
   { id: 'controls', label: 'Controls', kind: 'action' },
 ]);
 
-const input = createInput(window);
+const touch = createTouch(canvas);
+const touchZones = touchLayout(viewport);
+const input = createInput(window, CONFIG.input, undefined, touch);
 const startSound = createStartSound();
 const impactSound = createImpactSound();
 function applySound() {
@@ -374,22 +378,50 @@ function openSettings() {
   screens.send('openSettings');
 }
 
+function activateTitleRow() {
+  const id = titleMenu.activate();
+  if (id === 'race') startFromTitle();
+  else if (id === 'settings') openSettings();
+  else if (id === 'controls') screens.send('openControls');
+}
+
+const inDrivingZone = (t) => Object.values(touchZones).some((r) => pointInRect(r, t.x, t.y));
+
 function update(dt) {
   input.update(dt);
+  // Drain taps every frame so old ones never pile up. Only a touch device acts on them.
+  const allTaps = touch.taps();
+  const taps = input.state.device === 'touch' ? allTaps : [];
   const { screen, overlay } = screens.state();
   if (overlay === 'settings') {
     menuInput(settingsMenuModel);
+    for (const t of taps) {
+      if (pointInRect(touchBackRect(viewport), t.x, t.y)) {
+        closeSettings();
+        return;
+      }
+      const hit = settingsTap(viewport, settingsMenuModel, t);
+      if (hit.index < 0) continue;
+      settingsMenuModel.index = hit.index;
+      if (hit.back) {
+        closeSettings();
+        return;
+      }
+      if (hit.delta) settingsMenuModel.change(hit.delta);
+    }
     settings = settingsFromMenu(settingsMenuModel);
     applySound();
     if (input.pressed('back') || input.pressed('pause') || (input.pressed('confirm') && settingsMenuModel.activate() === 'back')) closeSettings();
     return;
   }
   if (overlay === 'controls') {
-    if (['back', 'controls', 'pause', 'confirm'].some((a) => input.pressed(a))) screens.send('back');
+    if (taps.length > 0 || ['back', 'controls', 'pause', 'confirm'].some((a) => input.pressed(a))) screens.send('back');
     return;
   }
   if (overlay === 'pause') {
-    if (input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
+    // The touch that opened the pause overlay ends on the pause button; that release must not resume.
+    const resumeTap = taps.some((t) => !pointInRect(touchZones.pause, t.x, t.y));
+    if (resumeTap || input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
     return;
   }
   if (screen === 'title') {
@@ -398,11 +430,12 @@ function update(dt) {
     backdrop.update(findSegment(segments, camera.z).curve * (CONFIG.screens.cruiseMps * dt) / CONFIG.road.segmentLength);
     menuInput(titleMenu);
     if (input.pressed('controls')) screens.send('openControls');
-    if (input.pressed('confirm')) {
-      const id = titleMenu.activate();
-      if (id === 'race') startFromTitle();
-      else if (id === 'settings') openSettings();
-      else if (id === 'controls') screens.send('openControls');
+    const rowTap = taps.map((t) => rowIndexAt(titleRowRects(viewport, titleMenu), t.x, t.y)).find((i) => i >= 0);
+    if (rowTap !== undefined) {
+      titleMenu.index = rowTap;
+      activateTitleRow();
+    } else if (input.pressed('confirm')) {
+      activateTitleRow();
     }
     return;
   }
@@ -416,9 +449,13 @@ function update(dt) {
       return;
     }
   }
-  const confirm = input.pressed('confirm');
+  // Touch: tap anywhere to confirm on grid and results, anywhere outside the driving zones to skip the finish.
+  // On results, the back button goes to the title.
+  const backTap = screen === 'results' && taps.some((t) => pointInRect(touchBackRect(viewport), t.x, t.y));
+  const confirmTap = taps.some((t) => (screen === 'grid' || screen === 'results' ? !pointInRect(touchBackRect(viewport), t.x, t.y) : screen === 'finish' && !inDrivingZone(t)));
+  const confirm = input.pressed('confirm') || confirmTap;
   if (screen === 'finish' && input.pressed('back')) finish.skip();
-  if (screen === 'results' && input.pressed('back')) {
+  if (screen === 'results' && (input.pressed('back') || backTap)) {
     screens.send('toTitle');
     return;
   }
@@ -444,6 +481,7 @@ function drawText(lines, x, y, lineHeight, align = 'left') {
 
 // The one place the full controls are listed. The meters carry no key hint of their own.
 function controlsHint() {
+  if (input.state.device === 'touch') return CONFIG.weekend.hintTouch;
   if (input.state.device === 'pad') {
     const l = CONFIG.input.pad.labels;
     return `${l.throttle} throttle · ${l.brake} brake · ${l.steer} steer · ${l.aero} aero · ${l.boost} boost · ${l.pause} pause`;
@@ -526,7 +564,9 @@ function drawBroadcastHud() {
     drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 108, lh, 'center');
   }
   if (screenName() === 'quali') drawQualiBanner();
-  drawHintLine(screenName() === 'finish' || screenName() === 'results' ? 'Enter to skip' : controlsHint() + ' · C controls');
+  const touchDevice = input.state.device === 'touch';
+  if (screenName() === 'finish' || screenName() === 'results') drawHintLine(touchDevice ? CONFIG.weekend.hintTouchSkip : 'Enter to skip');
+  else drawHintLine(touchDevice ? controlsHint() : controlsHint() + ' · C controls');
 }
 
 function lerp(a, b, t) {
@@ -705,10 +745,11 @@ function drawOverlay() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
     ctx.fillRect(0, 0, viewport.width, viewport.height);
     drawSettings(ctx, viewport, BROADCAST, settingsMenuModel, input.state.device);
+    if (input.state.device === 'touch') drawBackButton(ctx, viewport, BROADCAST);
   } else if (overlay === 'controls') {
-    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Controls', hint: 'C or Esc to close' });
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Controls', hint: input.state.device === 'touch' ? 'Tap to close' : 'C or Esc to close' });
   } else if (overlay === 'pause') {
-    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: 'Esc or P to resume' });
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: input.state.device === 'touch' ? 'Tap to resume' : 'Esc or P to resume' });
   }
 }
 
@@ -791,15 +832,19 @@ function renderFrame() {
     return;
   }
   if (screenName() !== 'grid' && screenName() !== 'results') drawBroadcastHud();
+  if (input.state.device === 'touch' && (screenName() === 'quali' || screenName() === 'race')) {
+    drawTouchOverlay(ctx, touchZones, BROADCAST, readTouch(touch.pointers(), touchZones));
+  }
   if (screenName() === 'finish' && fs.phase === 'flag') drawChequeredFlag(ctx, viewport, BROADCAST, fs.progress);
   if (screenName() === 'grid') {
     const rows = gridCardRows(withColor(gridSlots()));
     const slot = weekend.playerSlot() ?? CONFIG.race.playerSlot;
     const mine = weekend.grid()?.[slot]?.time;
     const info = mine == null ? 'No qualifying time' : `Your lap ${formatTime(mine)}`;
-    drawGridCard(ctx, viewport, BROADCAST, rows, { title: w.gridTitle, hint: `${info} · starting P${slot + 1} · ${w.gridHint}` });
+    drawGridCard(ctx, viewport, BROADCAST, rows, { title: w.gridTitle, hint: `${info} · starting P${slot + 1} · ${input.state.device === 'touch' ? w.gridHintTouch : w.gridHint}` });
   }
-  if (screenName() === 'results' && resultsRows) drawResultsCard(ctx, viewport, BROADCAST, resultsRows, { title: w.resultsTitle, hint: w.resultsHint });
+  if (screenName() === 'results' && resultsRows) drawResultsCard(ctx, viewport, BROADCAST, resultsRows, { title: w.resultsTitle, hint: input.state.device === 'touch' ? w.resultsHintTouch : w.resultsHint });
+  if (screenName() === 'results' && input.state.device === 'touch') drawBackButton(ctx, viewport, BROADCAST);
   drawOverlay();
 }
 
