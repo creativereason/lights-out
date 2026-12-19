@@ -102,6 +102,16 @@ export const CONFIG = {
     touchPixelRatio: 1.5, // coarse pointer (phones and tablets), T-206
     bucketStep: 8,
     maxCacheEntries: 400,
+    maxBucket: 512, // T-318: tallest sprite bucket (css px). Taller draws scale this raster up, so a prop passing the camera does not rasterize a huge canvas.
+    // T-318 pre-warm: rasters made at load so first sight does not stall. perFrame rasters are started each frame.
+    prewarm: {
+      perFrame: 2,
+      maxPending: 4,
+      carFrames: ['car/rear-closed', 'car/rear-open', 'car/rear-turn-right'],
+      carHeights: [24, 80], // css px, bucketed to multiples of bucketStep
+      props: ['trackside/cypress', 'trackside/umbrella-pine', 'trackside/tyre-wall', 'trackside/marshal-post'],
+      propHeights: [8, 96],
+    },
   },
 
   // ?perf=1 debug overlay (T-702).
@@ -254,6 +264,7 @@ export const CONFIG = {
     gridTitle: 'Starting grid', gridHint: 'Enter to start the race',
     resultsTitle: 'Results', resultsHint: 'Enter to race again · Backspace for title',
     gridHintTouch: 'Tap to start the race', resultsHintTouch: 'Tap to race again · Back for title',
+    touchHintHoldS: 5, touchHintFadeS: 1.5, // T-318: on touch the hint line shows this long into quali/race, then fades out
     hintTouch: 'Drag left to steer · pedals throttle/brake · Aero · Boost · II pause', hintTouchSkip: 'Tap to skip',
     debugQualiOffsetS: 0.4, // ?stage=grid gives the player this much over the reference lap
     debugMaxRaceS: 600, // ?stage=finish and later fast-forward at most this long
@@ -267,6 +278,8 @@ export const CONFIG = {
     cruiseMps: 40, // title backdrop drift speed
     touchBack: { x: 12, y: 12, w: 110, h: 44 }, // T-205 back button on touch, canvas px (settings, results)
     touchBackText: 'Back',
+    pauseQuit: { x: 380, y: 492, w: 200, h: 38 }, // T-318 "Quit to title" button under the pause panel, canvas px
+    pauseQuitText: 'Quit to title',
     tapPromptTouch: 'Tap to start', tapPromptPad: 'Press A', tapPromptKeyboard: 'Press Enter',
     settingsHintTouch: 'Tap a row · tap left or right side to change',
     settingsHintPad: 'D-pad to change · B to go back', settingsHintKeyboard: 'Up/Down select · Left/Right change · Backspace back',

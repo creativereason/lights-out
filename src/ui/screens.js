@@ -26,6 +26,13 @@ export function createScreens(initial = 'title') {
       else return false;
       return true;
     }
+    if (event === 'quit') {
+      // Quit to title from the pause overlay (T-318). Only a paused quali or race can quit.
+      if (overlay !== 'pause' || (screen !== 'quali' && screen !== 'race')) return false;
+      screen = 'title';
+      overlay = null;
+      return true;
+    }
     if (event === 'back') {
       if (overlay !== null) {
         overlay = null;
