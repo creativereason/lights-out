@@ -6,23 +6,32 @@ import { drawTower, drawLowerThird } from './tower.js';
 import { drawLights } from './lights.js';
 import { drawMeters } from './meters.js';
 import { towerRows, formatTime } from './format.js';
+import { towerConfig, lowerThirdConfig } from './tower.js';
+
+// The speed panel rect. Touch devices move it left of the pause button (T-208).
+export function readoutRect(viewport, hasLap, device = 'keyboard', cfg = CONFIG.readout) {
+  const right = device === 'touch' ? CONFIG.hudTouch.readout.right : cfg.pad;
+  const h = cfg.speedSize + cfg.panelPad * 2 + (hasLap ? cfg.panelLapRow : 0);
+  return { x: viewport.width - right - cfg.panelWidth, y: cfg.pad, w: cfg.panelWidth, h };
+}
 
 // hud: { race, playerId, start, aero, battery, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
 export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   const cfg = CONFIG.readout;
-  if (hud.showTower && hud.race) drawTower(ctx, viewport, theme, towerRows(hud.race, hud.playerId));
+  const touch = hud.device === 'touch';
+  if (hud.showTower && hud.race) drawTower(ctx, viewport, theme, towerRows(hud.race, hud.playerId), touch ? towerConfig() : CONFIG.tower);
   if (hud.showLights && hud.start) drawLights(ctx, viewport, theme, hud.start);
 
   const h = theme.hud;
   ctx.save();
   // Backing panel so the readout passes contrast over any sky.
   const hasLap = hud.lapTime != null;
-  const panelH = cfg.speedSize + cfg.panelPad * 2 + (hasLap ? cfg.panelLapRow : 0);
+  const pr = readoutRect(viewport, hasLap, hud.device);
   ctx.fillStyle = h.panel;
-  ctx.fillRect(viewport.width - cfg.pad - cfg.panelWidth, cfg.pad, cfg.panelWidth, panelH);
+  ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
-  const x = viewport.width - cfg.pad - cfg.panelPad;
+  const x = pr.x + pr.w - cfg.panelPad;
   const base = cfg.pad + cfg.panelPad + cfg.speedSize;
   ctx.fillStyle = h.text;
   ctx.font = `700 ${cfg.speedSize}px ${h.numberFamily}`;
@@ -36,6 +45,6 @@ export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   }
   ctx.restore();
 
-  if (hud.lowerThird) drawLowerThird(ctx, viewport, theme, hud.lowerThird);
+  if (hud.lowerThird) drawLowerThird(ctx, viewport, theme, hud.lowerThird, touch ? lowerThirdConfig() : CONFIG.lowerThirds);
   drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, device: hud.device }, nowS);
 }

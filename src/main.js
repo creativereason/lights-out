@@ -35,7 +35,7 @@ import { createScreens } from './ui/screens.js';
 import { createMenu } from './ui/screens.js';
 import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
-import { drawTouchOverlay, drawBackButton, touchBackRect, pointInRect } from './ui/touchOverlay.js';
+import { drawTouchOverlay, drawBackButton, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
 
 const canvas = document.getElementById('game');
@@ -463,7 +463,8 @@ function update(dt) {
   // On results, the back button goes to the title.
   const backTap = screen === 'results' && taps.some((t) => pointInRect(touchBackRect(viewport), t.x, t.y));
   const confirmTap = taps.some((t) => (screen === 'grid' || screen === 'results' ? !pointInRect(touchBackRect(viewport), t.x, t.y) : screen === 'finish' && !inDrivingZone(t)));
-  const confirm = input.pressed('confirm') || confirmTap;
+  const bannerTap = screen === 'quali' && taps.some((t) => pointInRect(qualiBannerRect(viewport), t.x, t.y));
+  const confirm = input.pressed('confirm') || confirmTap || bannerTap;
   if (screen === 'finish' && input.pressed('back')) finish.skip();
   if (screen === 'results' && (input.pressed('back') || backTap)) {
     screens.send('toTitle');
@@ -525,7 +526,8 @@ function drawQualiBanner() {
   const qs = quali.state();
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const line1 = qs.phase === 'timed' ? `Lap ${formatTime(qs.lapTime)}` : 'Out lap: cross the line to start your timed lap';
-  const line2 = `Session ${mmss(qs.timeLeft)} left · Enter to skip (no time)`;
+  const skipText = input.state.device === 'touch' ? CONFIG.hudTouch.qualiSkipText : 'Enter to skip (no time)';
+  const line2 = `Session ${mmss(qs.timeLeft)} left · ${skipText}`;
   const bw = w.qualiBannerW;
   const bh = w.qualiBannerH;
   const bx = (viewport.width - bw) / 2;

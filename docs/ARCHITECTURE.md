@@ -521,6 +521,8 @@ Steering is a drag thumb: a touch that **starts** inside `steer` owns steering u
 
 Touch UI helpers (T-205), all pure except the draw functions: `ui/touchOverlay.js` exports `drawTouchOverlay(ctx, layout, theme, state)`, `drawBackButton(ctx, viewport, theme)`, `touchBackRect(viewport)`, `pointInRect(rect, x, y)`. `ui/title.js` exports `menuRowRects`, `titleRowRects(viewport, menu)`, `rowIndexAt(rects, x, y)`; `drawMenuPanel` draws from `menuRowRects` so hit rects match. `ui/settings.js` exports `settingsRowRects(viewport, menu)` and `settingsTap(viewport, menu, point)` returning `{ index, delta, back }`. `controlsRows('touch')` lists the touch controls.
 
+Touch HUD layout (T-208): `CONFIG.hudTouch` holds the positions used when `device === 'touch'`; keyboard and pad layouts are unchanged. `meterLayout(viewport, config, device)` puts the aero and battery meters in a column under the speed panel (right edge 72 px in, top y 100). `readoutRect(viewport, hasLap, device)` (hud/hud.js) moves the speed panel left of the pause button. The tower shows 5 rows at y 10 so it ends above the steer zone (y 140); `towerConfig()` and `lowerThirdConfig()` (hud/tower.js) merge the touch overrides, and the lower third sits at x 410, width 280, above y 470. `qualiBannerRect(viewport)` (ui/touchOverlay.js) is the qualifying banner and the touch skip target; its text reads "Tap here to skip (no time)" on touch. `tests/hud/touchHud.test.js` checks every rect against `touchLayout`.
+
 ### ui/controls.js (T-202)
 
 ```js

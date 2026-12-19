@@ -13,8 +13,15 @@ function meterHeight(config) {
 
 // Rect = { x, y, w, h }. Both meters share one column on the right edge. The key hint sits below the battery,
 // one labelSize tall, so the battery ends `gap` above it.
-export function meterLayout(viewport, config = CONFIG.meters) {
+export function meterLayout(viewport, config = CONFIG.meters, device = 'keyboard') {
   const h = meterHeight(config);
+  if (device === 'touch') {
+    // T-208: a column under the speed readout, clear of the touch zones.
+    const t = CONFIG.hudTouch.meters;
+    const tx = viewport.width - t.right - config.barWidth;
+    const taero = { x: tx, y: t.top, w: config.barWidth, h };
+    return { aero: taero, battery: { x: tx, y: taero.y + h + config.gap, w: config.barWidth, h } };
+  }
   const x = viewport.width - config.pad - config.barWidth;
   const hintTop = viewport.height - config.pad - config.labelSize;
   const battery = { x, y: hintTop - config.gap - h, w: config.barWidth, h };
@@ -119,7 +126,7 @@ function keyHint(device) {
 
 export function drawMeters(ctx, viewport, theme, data, nowS = 0) {
   const config = CONFIG.meters;
-  const layout = meterLayout(viewport, config);
+  const layout = meterLayout(viewport, config, data.device);
 
   ctx.save();
   drawAero(ctx, layout.aero, theme, data.aero, config);
@@ -129,6 +136,6 @@ export function drawMeters(ctx, viewport, theme, data, nowS = 0) {
   ctx.fillStyle = theme.hud.textDim;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
-  if (config.showKeyHint) ctx.fillText(keyHint(data.device), layout.battery.x + layout.battery.w, viewport.height - config.pad);
+  if (config.showKeyHint && data.device !== 'touch') ctx.fillText(keyHint(data.device), layout.battery.x + layout.battery.w, viewport.height - config.pad);
   ctx.restore();
 }

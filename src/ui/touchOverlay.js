@@ -14,6 +14,11 @@ export function touchBackRect(viewport = CONFIG.render, config = CONFIG.screens)
   return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
 }
 
+// The qualifying banner, also the touch skip target (T-208).
+export function qualiBannerRect(viewport = CONFIG.render, w = CONFIG.weekend) {
+  return { x: (viewport.width - w.qualiBannerW) / 2, y: w.qualiBannerY, w: w.qualiBannerW, h: w.qualiBannerH };
+}
+
 function zoneRect(ctx, rect, radius, fill, alpha, edgeAlpha) {
   ctx.globalAlpha = alpha;
   ctx.fillStyle = fill;
