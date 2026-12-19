@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { BROADCAST } from '../theme/broadcast.js';
 import teamsData from '../data/teams.json';
 
 export function formatTime(seconds) {
@@ -33,7 +34,7 @@ export function towerRows(raceState, playerId, config = CONFIG.tower) {
       id: c.id,
       code: shortName(c.name, config.nameChars),
       team: t ? t.id : null,
-      color: t ? t.color : '#9AA8B6',
+      color: t ? t.color : BROADCAST.hud.fallbackTeam,
       isPlayer: c.id === playerId,
       gap: i === 0 ? '' : formatGap(c.gapAhead),
       lapText: i === 0 ? `Lap ${c.lap}/${raceState.laps}` : '',

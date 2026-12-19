@@ -1,23 +1,9 @@
 // Starting grid and results cards (T-503).
 // Row builders are pure and tested. Drawing takes a ctx and is checked by eye.
-// Layout numbers are local to this file: no v1 config block exists for cards.
+import { CONFIG } from '../config.js';
 
-// Layout tuning for the cards, as fractions of the viewport unless noted.
-const LAYOUT = {
-  dimAlpha: 0.55,
-  panelWidthRatio: 0.72,
-  panelMaxWidth: 760,
-  titleSize: 26,
-  rowHeight: 44,       // px, one grid cell or one results row
-  rowGap: 8,           // px between rows
-  barWidth: 6,         // px, team colour bar
-  pad: 16,             // px, inner padding of the panel
-  fontSize: 16,
-  hintSize: 14,
-  staggerRatio: 0.5,   // odd slots (0-based) lowered by this fraction of a row
-  dnfText: 'DNF',
-  noTimeText: '--:--.---',
-};
+// Layout tuning for the cards lives in CONFIG.cards (T-505). Ratios are fractions of the viewport.
+const LAYOUT = CONFIG.cards;
 
 // Format seconds as m:ss.mmm. Null gives the placeholder. Mirrors hud/format.js formatTime.
 function formatTimeLocal(seconds) {

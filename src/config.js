@@ -147,7 +147,14 @@ export const CONFIG = {
     boostAccelScale: 1.5, boostMaxSpeedScale: 1.04,
     overtakeGapS: 1, overtakeAccelScale: 1.8, overtakeMaxSpeedScale: 1.08,
   },
-  meters: { pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12 },
+  // T-505: meter draw multipliers moved from hud/meters.js.
+  meters: {
+    pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12,
+    labelRows: 2, // label row height, in labelSize units
+    pillScale: 1.5, // aero pill height and horizontal padding, in labelSize units
+    pillInset: 0.75, // aero label inset from the pill's left edge, in labelSize units
+    aeroBarScale: 0.5, // aero bar height as a fraction of barHeight
+  },
   tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
   lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
@@ -175,5 +182,67 @@ export const CONFIG = {
     spinSeconds: 0.5, spinCutoffHz: 400, spinGain: 1, // heavier crunch when a car spins
     propSeconds: 0.08, propCutoffHz: 2500, propGain: 0.7, // sharp knock on a prop hit
     impactMinGapSeconds: 0.12, // min gap per cue kind, so repeated contact does not spam
+  },
+
+  // T-505: starting grid and results cards (ui/cards.js). Was a LAYOUT const in that file.
+  cards: {
+    dimAlpha: 0.55,
+    panelWidthRatio: 0.72,
+    panelMaxWidth: 760,
+    titleSize: 26,
+    rowHeight: 44,       // px, one grid cell or one results row
+    rowGap: 8,           // px between rows
+    barWidth: 6,         // px, team colour bar
+    pad: 16,             // px, inner padding of the panel
+    fontSize: 16,
+    hintSize: 14,
+    staggerRatio: 0.5,   // odd slots (0-based) lowered by this fraction of a row
+    dnfText: 'DNF',
+    noTimeText: '--:--.---',
+  },
+
+  // T-505: controls screen (ui/controls.js).
+  controls: {
+    titleScale: 1.5,       // title size as a multiple of hud.fontSize
+    keyColumnRatio: 0.4,   // key column x, as a fraction of the panel width
+    headerRows: 3,         // rows of chrome besides the action rows: title, column headers, hint
+  },
+
+  // T-505: finish scene drawing (ui/finishScene.js). Layout as fractions of the viewport unless noted.
+  finishScene: {
+    flagCell: 28,           // px, one chequer square
+    flagBandDiv: 3,         // flag band height = viewport height / flagBandDiv
+    flagSweepShare: 0.25,   // share of the phase the flag takes to slide in
+    flagWaves: 6,           // wave cycles over the whole phase
+    flagWaveFreq: 0.35,     // wave phase step per column
+    flagWaveAmp: 0.45,      // wave height, in cells
+    flagShade: 0.12,        // max alpha of the wave shading
+    flagLabelSize: 18,      // px, FINISH label
+    flagLabelPadX: 24,      // px, label box padding, both sides together
+    flagLabelTop: 10,       // px, label box top below the band
+    flagLabelH: 30,         // px, label box height
+    flagLabelTextX: 2,      // px, optical nudge for the centred label
+    flagLabelTextY: 16,     // px, label baseline below the label box top
+    groundRatio: 0.72,      // y of the horizon ground line
+    hazeRatio: 0.12,        // haze band height
+    grassRatio: 0.06,       // grass strip height
+    carLineRatio: 0.1,      // car ground line, below the asphalt top
+    edgeLineH: 3,          // px, road edge line
+    parcFadeShare: 0.2,     // share of the phase the PARC FERME panel takes to fade in
+    parcWidthRatio: 0.4,
+    parcMaxWidth: 380,      // px
+    parcH: 150,             // px
+    parcXRatio: 0.04,
+    parcYRatio: 0.1,
+    parcAccentW: 5,         // px, accent bar on the left edge
+    parcPadX: 22,           // px, text inset from the panel's left edge
+    parcPadRight: 18,       // px, time inset from the panel's right edge
+    parcLabelSize: 15,      // px, PARC FERME label
+    parcLabelY: 32,         // px, baseline of the label
+    parcPosSize: 56,        // px, position (P1)
+    parcPosY: 90,           // px, baseline of the position
+    parcNameSize: 20,       // px, driver name
+    parcTimeSize: 18,       // px, time
+    parcNameY: 120,         // px, baseline of the name and time
   },
 };

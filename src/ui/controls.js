@@ -36,10 +36,10 @@ export function controlsRows(device = 'keyboard', config = CONFIG.input) {
   });
 }
 
-// Dims the frame behind the panel. Opacity is a draw constant, not tuning.
+// Dims the frame behind the panel. Opacity is a draw constant, not tuning (T-505: named here, not in config).
 const DIM_FILL = 'rgba(0, 0, 0, 0.6)';
-// Title size, as a multiple of the HUD font size.
-const TITLE_SCALE = 1.5;
+// Title size, key column and header row count live in CONFIG.controls (T-505).
+const CONTROLS = CONFIG.controls;
 
 export function drawControlsScreen(ctx, viewport, theme, rows, { title = 'Controls', hint = 'C or Esc to close' } = {}) {
   const hud = theme.hud;
@@ -48,10 +48,10 @@ export function drawControlsScreen(ctx, viewport, theme, rows, { title = 'Contro
   const fontSize = CONFIG.hud.fontSize;
   const rowHeight = CONFIG.screens.menuRowHeight;
   const panelWidth = CONFIG.screens.menuWidth;
-  const panelHeight = rowHeight * (rows.length + 3) + pad * 2;
+  const panelHeight = rowHeight * (rows.length + CONTROLS.headerRows) + pad * 2;
   const left = (width - panelWidth) / 2;
   const top = (height - panelHeight) / 2;
-  const keyColumn = left + panelWidth * 0.4;
+  const keyColumn = left + panelWidth * CONTROLS.keyColumnRatio;
 
   // Dimmed frame.
   ctx.save();
@@ -69,7 +69,7 @@ export function drawControlsScreen(ctx, viewport, theme, rows, { title = 'Contro
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   ctx.fillStyle = hud.text;
-  ctx.font = `bold ${Math.round(fontSize * TITLE_SCALE)}px ${hud.fontFamily}`;
+  ctx.font = `bold ${Math.round(fontSize * CONTROLS.titleScale)}px ${hud.fontFamily}`;
   ctx.fillText(title, left + pad, top + pad);
 
   // Column headers.

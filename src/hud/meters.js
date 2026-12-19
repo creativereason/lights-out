@@ -2,9 +2,9 @@
 // meterLayout and batteryColor are pure. drawMeters only draws; it has no tests.
 import { CONFIG } from '../config.js';
 
-// Each meter is a label row (twice labelSize tall) with a bar along its bottom edge.
+// Each meter is a label row (labelRows labelSize tall, T-505) with a bar along its bottom edge.
 function labelRowHeight(config) {
-  return config.labelSize * 2;
+  return config.labelSize * config.labelRows;
 }
 
 function meterHeight(config) {
@@ -62,8 +62,8 @@ function drawAero(ctx, rect, theme, aero, config) {
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const textW = ctx.measureText(label).width;
-  const pillW = textW + fontPx * 1.5;
-  const pillH = fontPx * 1.5;
+  const pillW = textW + fontPx * config.pillScale;
+  const pillH = fontPx * config.pillScale;
   const pillY = rect.y + (rowH - pillH) / 2;
 
   if (aero.open) {
@@ -83,10 +83,10 @@ function drawAero(ctx, rect, theme, aero, config) {
     ctx.fill();
     ctx.fillStyle = theme.hud.textDim;
   }
-  ctx.fillText(label, rect.x + fontPx * 0.75, rect.y + rowH / 2);
+  ctx.fillText(label, rect.x + fontPx * config.pillInset, rect.y + rowH / 2);
 
-  // Thin bar: half the meter bar height, filled to amount.
-  drawBar(ctx, rect, aero.amount, theme.hud.accent, theme.hud.panelEdge, config.barHeight / 2);
+  // Thin bar: a fraction of the meter bar height (aeroBarScale), filled to amount.
+  drawBar(ctx, rect, aero.amount, theme.hud.accent, theme.hud.panelEdge, config.barHeight * config.aeroBarScale);
 }
 
 function drawBattery(ctx, rect, theme, battery, nowS, config) {
