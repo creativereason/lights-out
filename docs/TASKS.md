@@ -47,7 +47,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-401 | Active aero: toggle, drag and grip model, `rear-open` sprite swap | M | M | T-305 | ready |  | Brief: `docs/tasks/T-401.md`. Also edits `src/game/car.js` (`mods` argument, `spriteForSteer` signature). Starts after T-307 (also edits car.js) |
-| T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-402.md`. |
+| T-402 | Battery: harvest under braking, boost within 1 s of the car ahead | M | M | T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-402.md`. Reviewed by Opus. Full charge boosts about 4.9 s; one full-brake stop from 90 m/s refills about 0.4. Lower `harvestPerSecond` to 0.15 in tuning if boost feels too plentiful |
 | T-403 | HUD meters for aero state and battery | S | S | T-401, T-402 contracts | in-progress | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-403.md`. |
 | T-404 | M4 integration: aero, battery and meters in `src/main.js` | M | S | T-306, T-401, T-402, T-403 | todo | | Brief: `docs/tasks/T-404.md`. Only M4 task that edits `src/main.js` |
 
