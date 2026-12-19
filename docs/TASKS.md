@@ -56,7 +56,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-201 | Gamepad and wheel through the Gamepad API, G29 axis mapping | M | M | T-306 | in-progress | claude/sonnet, 2026-12-18 | Brief refreshed. Adds `src/input/gamepad.js`, `device` state and menu `pressed` actions. No `main.js` edit |
-| T-202 | Controls screen showing the key map | S | S | contracts only | in-progress | claude/haiku, 2026-12-18 | Brief refreshed. Writes `src/ui/controls.js` only. T-701 owns the key hook |
+| T-202 | Controls screen showing the key map | S | S | contracts only | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-202.md`. Reviewed by Opus. `controlsRows`, `drawControlsScreen`. Not seen in a browser yet; T-701 checks it in game. A few layout literals are local constants |
 
 ## Phase 5: Weekend and style (M5)
 
