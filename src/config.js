@@ -98,16 +98,18 @@ export const CONFIG = {
   // Trackside props (T-301).
   props: {
     seed: 1301, minOffset: 1.3, margin: 0.15,
-    // heightM and widthM are world meters. hitWidth is in road half-widths, 0 means no hit box.
+    // Side-on props (stands, hoardings) are drawn as a flat wall parallel to the road, in vertical strips.
+    sideOn: { stripPx: 4, maxStrips: 64, nearM: 0.4, maxRasterPx: 600 }, // strip width target in px, strip cap, nearest depth drawn in m, tallest sprite raster
+    // heightM and widthM are world meters. sideOn sprites use lengthM along the road and depthM across it. hitWidth is in road half-widths, 0 means no hit box.
     sprites: {
       'trackside/start-gantry': { heightM: 9, widthM: 25, hitWidth: 0 },
-      'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0 },
+      'trackside/grandstand': { heightM: 10, widthM: 25, hitWidth: 0, sideOn: true, lengthM: 25, depthM: 6 },
       'trackside/board-50': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/board-100': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/board-150': { heightM: 3.5, widthM: 2.2, hitWidth: 0.1 },
       'trackside/tyre-wall': { heightM: 1.4, widthM: 7, hitWidth: 0.5 },
       'trackside/marshal-post': { heightM: 4, widthM: 5, hitWidth: 0.3 },
-      'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0 },
+      'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0, sideOn: true, lengthM: 12, depthM: 0.5 },
       'trackside/cypress': { heightM: 12, widthM: 4, hitWidth: 0.15 },
       'trackside/umbrella-pine': { heightM: 8, widthM: 5, hitWidth: 0.2 },
     },

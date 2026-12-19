@@ -49,8 +49,19 @@ describe('placeProps', () => {
     const { track, segments } = setup([{ sprite: 'trackside/grandstand', at_m: 0, side: 'right', offset: 1.0 }]);
     placeProps(segments, track);
     const r = CONFIG.road;
-    const min = 1 + r.kerbWidthRatio + 25 / 2 / r.roadHalfWidth;
-    expect(all(segments)[0].offset).toBeGreaterThanOrEqual(min);
+    // Side-on stands only reach out by their depth, not their 25 m length.
+    const min = 1 + r.kerbWidthRatio + CONFIG.props.sprites['trackside/grandstand'].depthM / 2 / r.roadHalfWidth;
+    const s = all(segments)[0];
+    expect(s.offset).toBeGreaterThanOrEqual(min);
+    expect(s.sideOn).toBe(true);
+    expect(s.side).toBe(1);
+  });
+
+  it('keeps front-on sprites clear by half their width', () => {
+    const { track, segments } = setup([{ sprite: 'trackside/tyre-wall', at_m: 0, side: 'left', offset: 1.0 }]);
+    placeProps(segments, track);
+    const r = CONFIG.road;
+    expect(Math.abs(all(segments)[0].offset)).toBeGreaterThanOrEqual(1 + r.kerbWidthRatio + 7 / 2 / r.roadHalfWidth);
   });
 
   it('is deterministic and jitters within range', () => {
@@ -91,5 +102,34 @@ describe('placeProps', () => {
     const n = placeProps(segments, valle);
     expect(n).toBeGreaterThan(40);
     expect(all(segments)).toHaveLength(n);
+  });
+});
+
+import { sideOnStrips } from '../../src/game/props.js';
+
+describe('sideOnStrips', () => {
+  it('covers the whole span and maps u so a right-side wall reads from the road', () => {
+    const strips = sideOnStrips(50, 20, 1, 4, 0.4, 300);
+    expect(strips).toHaveLength(4);
+    expect(strips[0].d0).toBeCloseTo(40);
+    expect(strips[3].d1).toBeCloseTo(60);
+    expect(strips[0].u1).toBeCloseTo(1); // near end is the right edge of the sprite on the right side
+    expect(strips[3].u0).toBeCloseTo(0);
+  });
+  it('maps u forward on the left side', () => {
+    const strips = sideOnStrips(50, 20, -1, 2, 0.4, 300);
+    expect(strips[0].u0).toBeCloseTo(0);
+    expect(strips[1].u1).toBeCloseTo(1);
+  });
+  it('clips at the near plane once the centre has passed, keeping the far half', () => {
+    const strips = sideOnStrips(-2, 20, 1, 3, 0.4, 300);
+    expect(strips[0].d0).toBeCloseTo(0.4);
+    expect(strips[2].d1).toBeCloseTo(8);
+    expect(strips[2].u0).toBeCloseTo(0);
+    expect(strips[0].u1).toBeLessThan(1);
+  });
+  it('returns nothing when wholly behind or beyond range', () => {
+    expect(sideOnStrips(-20, 20, 1, 3, 0.4, 300)).toEqual([]);
+    expect(sideOnStrips(400, 20, 1, 3, 0.4, 300)).toEqual([]);
   });
 });
