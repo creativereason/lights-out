@@ -24,8 +24,11 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-306 M3 integration merged: three-lap race against five AI cars, start lights, props, collisions, text HUD with results. Screenshot check only; nobody has hand-driven a race yet. Headless screenshots need `--timeout=15000`.
 - M3 is playable at `npm run dev`. Brian's drive is owed for M1 and M3 feel.
 
+- v1 contracts and briefs merged (M4, M5, M7). New tasks T-404 and T-506 are the only M4 and M5 tasks that edit `main.js`; T-701 follows them. All v1 config blocks and `BROADCAST.hud` are pre-added by the orchestrator.
+
 **In progress**
-- v1 contracts and briefs for M4, M5, M7 (Sonnet, docs only). T-307 M3 polish is ready.
+- T-307 M3 polish (Sonnet).
+- Wave A in parallel: T-402 battery, T-201 gamepad, T-501 qualifying, T-502 broadcast HUD, T-504 finish (Sonnet); T-403 meters, T-202 controls screen, T-503 cards (Haiku). T-401 aero waits for T-307 because both edit `car.js`.
 
 ## 2026-12-18 · cursor/grok (orchestrator) · T-111 done, T-110 ready
 
