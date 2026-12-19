@@ -2,6 +2,21 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-19 · claude/opus (orchestrator) · Pit lane, AI follow-ups, touch HUD, mobile shell
+
+**Done (all pushed)**
+- T-317 AI follow-ups: AI wings open, `?auto=1` HUD reads the autopilot car, qualifying follows difficulty, `ai.defendBoost`.
+- T-208 touch HUD layout (`hudTouch` config) and qualifying tap skip.
+- T-206 mobile shell (`src/mobile.js`, viewport, rotate overlay with pause, fullscreen, audio unlock on touch, `touchPixelRatio`). Status `review`: needs Brian on a real iPhone and Android phone.
+- T-314 pit lane: lane band, pit wall, garages in team colours. Scenery only.
+
+**In progress**
+- T-603 best-lap ghost in qualifying (Sonnet), owns `main.js`.
+
+**Next**
+- Brian: phone check for T-206; decide T-207 (tilt, auto-throttle) after.
+- T-601 tyres and pit stop now has a lane to use; see the T-314 notes on the board (gantry leg, exit blend in T1 braking, `wallEdge`).
+
 ## 2026-12-19 · claude/opus (orchestrator) · Track, limits, AI and stands merged and live
 
 **Done (all pushed; Brian asked for a push after every task)**
