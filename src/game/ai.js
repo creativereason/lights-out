@@ -161,9 +161,11 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     let blocker = null;
     let blockerDz = Infinity;
     let aheadDz = Infinity;
+    let behindDz = Infinity; // nearest car behind, meters, for defending
     for (const other of ctx.cars ?? []) {
       if (other === car) continue;
       const dz = wrapDistance(other.z - car.z, lap);
+      if (dz > 0 && lap - dz < behindDz) behindDz = lap - dz;
       if (dz <= 0) continue;
       if (dz < aheadDz) aheadDz = dz;
       if (dz < cfg.overtakeGapM && Math.abs(other.x - car.x) < crit && dz < blockerDz) {
@@ -215,8 +217,9 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     // Battery: boost on straights when close behind a car, or when charged and the straight is long.
     const gapS = aheadDz / Math.max(car.speed, cfg.gapMinSpeed);
     const attack = gapS <= CONFIG.battery.overtakeGapS && toCorner > cfg.boostAttackM;
+    const defend = cfg.defendBoost && behindDz / Math.max(car.speed, cfg.gapMinSpeed) <= CONFIG.battery.overtakeGapS && toCorner > cfg.boostAttackM;
     const spend = battery.state().charge >= cfg.boostCharge && toCorner > cfg.boostStraightM;
-    battery.update(dt, { brake, throttle, speed: car.speed, boost: throttle > 0 && (attack || spend), gapAhead: Number.isFinite(gapS) ? gapS : null });
+    battery.update(dt, { brake, throttle, speed: car.speed, boost: throttle > 0 && (attack || defend || spend), gapAhead: Number.isFinite(gapS) ? gapS : null });
 
     const mods = combineMods(aero.modifiers(), battery.modifiers());
 

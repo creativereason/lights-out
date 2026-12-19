@@ -9,8 +9,8 @@ function wrapDelta(d, lapLength) {
 }
 
 /** Deterministic AI qualifying time for opponent `opponentIndex`, in seconds. */
-export function aiQualifyingTime(opponentIndex, config = CONFIG.session) {
-  const skills = CONFIG.ai.skills;
+export function aiQualifyingTime(opponentIndex, config = CONFIG.session, aiConfig = CONFIG.ai) {
+  const skills = aiConfig.skills ?? CONFIG.ai.skills;
   const i = Math.min(skills.length - 1, Math.max(0, Math.floor(opponentIndex)));
   const offsets = config.aiOffsetsS ?? [];
   return config.referenceLapS / skills[i] + (offsets[i] ?? 0);
@@ -111,7 +111,7 @@ export function createQualifying(lapLength, config = CONFIG.session) {
   };
 }
 
-export function createWeekend(teams, config = CONFIG.session) {
+export function createWeekend(teams, config = CONFIG.session, aiConfigDefault = CONFIG.ai) {
   let grid = null;
   const entries = [];
   let opp = 0;
@@ -124,10 +124,11 @@ export function createWeekend(teams, config = CONFIG.session) {
   }
 
   return {
-    finishQualifying(playerTime) {
+    // aiConfig: the difficulty-scaled AI config (aiConfigFor); defaults to the raw one.
+    finishQualifying(playerTime, aiConfig = aiConfigDefault) {
       grid = buildGrid(entries.map((e) => ({
         ...e,
-        time: e.isPlayer ? (playerTime ?? null) : aiQualifyingTime(e.opponentIndex, config),
+        time: e.isPlayer ? (playerTime ?? null) : aiQualifyingTime(e.opponentIndex, config, aiConfig),
       })));
       return grid;
     },

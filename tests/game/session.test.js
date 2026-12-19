@@ -6,6 +6,7 @@ import {
   aiQualifyingTime, buildGrid, qualifyingStart, createQualifying, createWeekend,
 } from '../../src/game/session.js';
 import teamsFile from '../../src/data/teams.json';
+import { aiConfigFor } from '../../src/ui/settings.js';
 import valle from '../../src/data/tracks/valle.json';
 
 const LAP = 2000;
@@ -130,6 +131,29 @@ describe('aiQualifyingTime', () => {
   });
   it('uses the formula', () => {
     expect(aiQualifyingTime(1, cfg)).toBeCloseTo(cfg.referenceLapS / CONFIG.ai.skills[1] + cfg.aiOffsetsS[1], 9);
+  });
+});
+
+describe('aiQualifyingTime difficulty', () => {
+  const times = (d) => [0, 1, 2, 3, 4].map((i) => aiQualifyingTime(i, CONFIG.session, aiConfigFor({ difficulty: d })));
+  it('normal matches the unscaled default', () => {
+    expect(times('normal')).toEqual([0, 1, 2, 3, 4].map((i) => aiQualifyingTime(i)));
+  });
+  it('is slower on easy and faster on hard', () => {
+    const [easy, normal, hard] = ['easy', 'normal', 'hard'].map(times);
+    console.log('T-317 quali easy', easy.map((t) => t.toFixed(2)).join(' '), '| normal', normal.map((t) => t.toFixed(2)).join(' '), '| hard', hard.map((t) => t.toFixed(2)).join(' '));
+    for (let i = 0; i < 5; i++) {
+      expect(easy[i]).toBeGreaterThan(normal[i]);
+      expect(hard[i]).toBeLessThan(normal[i]);
+    }
+  });
+  it('the weekend grid uses the config it is given', () => {
+    const w = createWeekend(teamsFile.teams);
+    const fast = [...times('hard')].sort((a, b) => a - b)[0];
+    w.finishQualifying(fast + 0.001, aiConfigFor({ difficulty: 'hard' }));
+    expect(w.playerSlot()).toBe(1);
+    w.finishQualifying(fast + 0.001);
+    expect(w.playerSlot()).toBe(0);
   });
 });
 
