@@ -23,7 +23,7 @@ describe('createInput', () => {
   const up = (code) => target.dispatchEvent(key('keyup', code));
 
   it('starts neutral', () => {
-    expect(input.state).toEqual({ steer: 0, throttle: 0, brake: 0, aero: false, boost: false });
+    expect(input.state).toEqual({ steer: 0, throttle: 0, brake: 0, aero: false, boost: false, device: 'keyboard' });
   });
 
   it('ramps steer to 1 over steerRampSeconds', () => {
@@ -174,5 +174,113 @@ describe('createInput', () => {
     down('ArrowUp');
     input.update(0.016);
     expect(input.state.throttle).toBe(0);
+  });
+});
+
+describe('createInput with a pad', () => {
+  const btns = (on = {}) => Array.from({ length: 17 }, (_, i) => ({ pressed: !!on[i], value: on[i] ? 1 : 0 }));
+  const mkPad = (axes = [0, 0, -1, -1], on = {}) => ({ connected: true, index: 0, id: 'test', mapping: '', axes, buttons: btns(on) });
+  let target;
+  let pads;
+  let input;
+
+  beforeEach(() => {
+    target = new EventTarget();
+    pads = [];
+    input = createInput(target, undefined, () => pads);
+  });
+  afterEach(() => input.dispose());
+
+  const down = (code) => target.dispatchEvent(key('keydown', code));
+
+  it('uses the keyboard when no pad is connected', () => {
+    down('ArrowUp');
+    input.update(0.016);
+    expect(input.state.device).toBe('keyboard');
+    expect(input.state.throttle).toBe(1);
+  });
+
+  it('pad owns steer, throttle and brake, even with arrow keys down', () => {
+    pads = [mkPad()];
+    down('ArrowUp');
+    down('ArrowRight');
+    input.update(0.016);
+    expect(input.state.device).toBe('pad');
+    expect(input.state.steer).toBe(0);
+    expect(input.state.throttle).toBe(0);
+    expect(input.state.brake).toBe(0);
+    pads = [mkPad([1, 0, 1, -1])];
+    input.update(0.016);
+    expect(input.state.steer).toBe(1);
+    expect(input.state.throttle).toBe(1);
+  });
+
+  it('falls back to the keyboard when the pad is removed', () => {
+    pads = [mkPad()];
+    input.update(0.016);
+    pads = [];
+    down('ArrowUp');
+    input.update(0.016);
+    expect(input.state.device).toBe('keyboard');
+    expect(input.state.throttle).toBe(1);
+  });
+
+  it('reports pad button presses once per press', () => {
+    pads = [mkPad()];
+    input.update(0.016);
+    pads = [mkPad(undefined, { 0: 1, 12: 1 })];
+    input.update(0.016);
+    expect(input.pressed('confirm')).toBe(true);
+    expect(input.pressed('up')).toBe(true);
+    input.update(0.016);
+    expect(input.pressed('confirm')).toBe(false);
+    pads = [mkPad()];
+    input.update(0.016);
+    pads = [mkPad(undefined, { 9: 1 })];
+    input.update(0.016);
+    expect(input.pressed('pause')).toBe(true);
+  });
+
+  it('pad aero toggles and boost is held', () => {
+    pads = [mkPad()];
+    input.update(0.016);
+    pads = [mkPad(undefined, { 2: 1, 5: 1 })];
+    input.update(0.016);
+    expect(input.state.aero).toBe(true);
+    expect(input.state.boost).toBe(true);
+    input.update(0.016);
+    expect(input.state.aero).toBe(true);
+  });
+
+  it('keyboard pause still works with a pad connected', () => {
+    pads = [mkPad()];
+    down('Escape');
+    input.update(0.016);
+    expect(input.pressed('pause')).toBe(true);
+  });
+
+  it('does not treat a button held at connect as a press', () => {
+    pads = [mkPad(undefined, { 0: 1 })];
+    input.update(0.016);
+    expect(input.pressed('confirm')).toBe(false);
+  });
+});
+
+describe('keyboard menu actions', () => {
+  it('reports confirm, back, controls and directions once per press', () => {
+    const target = new EventTarget();
+    const input = createInput(target, undefined, () => []);
+    const d = (code) => target.dispatchEvent(key('keydown', code));
+    d('Enter');
+    d('Backspace');
+    d('KeyC');
+    d('ArrowLeft');
+    d('KeyS');
+    input.update(0.016);
+    for (const a of ['confirm', 'back', 'controls', 'left', 'down']) expect(input.pressed(a)).toBe(true);
+    expect(input.pressed('up')).toBe(false);
+    input.update(0.016);
+    expect(input.pressed('confirm')).toBe(false);
+    input.dispose();
   });
 });
