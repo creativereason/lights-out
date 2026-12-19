@@ -273,7 +273,7 @@ Props: for each car, check `segment.sprites` of the segment under it and the nex
 
 ## Track data
 
-`src/data/tracks/valle.json` holds 22 sections (11 straights, 11 corners) totaling 4,200 m, plus sectors, aero zones, a first pass at prop placement, and backdrop layer names. Each section has `length_m`, `curve`, `elev_start_m`, `elev_end_m`, and for corners `dir`, `angle_deg`, `radius_m`, `apex_kmh`. The geometry was generated from real angles and radii, so the lap closes.
+`src/data/tracks/valle.json` holds 24 sections (12 straights, 12 corners) totaling 3,930 m, plus sectors, aero zones, a first pass at prop placement, and backdrop layer names. Each section has `length_m`, `curve`, `elev_start_m`, `elev_end_m`, and for corners `dir`, `angle_deg`, `radius_m`, `apex_kmh`. The geometry was generated from real angles and radii, so the lap closes.
 
 ## v1 contracts (M4, M5, M7)
 

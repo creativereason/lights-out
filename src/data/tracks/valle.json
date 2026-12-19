@@ -1,7 +1,7 @@
 {
   "id": "valle",
   "name": "Valle",
-  "length_m": 4200,
+  "length_m": 3930,
   "direction": "anticlockwise",
   "units": "meters",
   "curve_scale": "negative = left, positive = right, magnitude 1 (kink) to 6 (hairpin)",
@@ -15,12 +15,12 @@
     {
       "id": "S2",
       "start_m": 1302.1,
-      "end_m": 3083.0
+      "end_m": 2813
     },
     {
       "id": "S3",
-      "start_m": 3083.0,
-      "end_m": 4200
+      "start_m": 2813,
+      "end_m": 3930
     }
   ],
   "elevation_m": {
@@ -31,10 +31,10 @@
     {
       "id": "main-straight",
       "type": "straight",
-      "start_m": 0.0,
+      "start_m": 0,
       "length_m": 668.4,
-      "elev_start_m": 0.0,
-      "elev_end_m": -4.0,
+      "elev_start_m": 0,
+      "elev_end_m": -4,
       "curve": 0,
       "aero_zone": true
     },
@@ -42,16 +42,16 @@
       "id": "T1",
       "type": "corner",
       "start_m": 668.4,
-      "length_m": 105.0,
-      "elev_start_m": -4.0,
-      "elev_end_m": -4.0,
+      "length_m": 105,
+      "elev_start_m": -4,
+      "elev_end_m": -4,
       "dir": "L",
       "angle_deg": 90,
       "radius_m": 66.8,
       "curve": -4,
       "apex_kmh": 125,
       "flat_out": false,
-      "label": "90\u00b0 medium",
+      "label": "90° medium",
       "note": "Heaviest braking, from 310 km/h"
     },
     {
@@ -59,16 +59,16 @@
       "type": "straight",
       "start_m": 773.4,
       "length_m": 164.6,
-      "elev_start_m": -4.0,
-      "elev_end_m": -4.0,
+      "elev_start_m": -4,
+      "elev_end_m": -4,
       "curve": 0
     },
     {
       "id": "T2",
       "type": "corner",
-      "start_m": 938.0,
+      "start_m": 938,
       "length_m": 58.3,
-      "elev_start_m": -4.0,
+      "elev_start_m": -4,
       "elev_end_m": -1.99,
       "dir": "R",
       "angle_deg": 20,
@@ -76,7 +76,7 @@
       "curve": 1,
       "apex_kmh": null,
       "flat_out": true,
-      "label": "20\u00b0 kink",
+      "label": "20° kink",
       "note": "Climb begins"
     },
     {
@@ -101,7 +101,7 @@
       "curve": 1,
       "apex_kmh": 245,
       "flat_out": false,
-      "label": "50\u00b0 sweeper",
+      "label": "50° sweeper",
       "note": "Long uphill right"
     },
     {
@@ -119,14 +119,14 @@
       "start_m": 1391.2,
       "length_m": 186.6,
       "elev_start_m": 11.58,
-      "elev_end_m": 18.0,
+      "elev_end_m": 18,
       "dir": "L",
       "angle_deg": 120,
       "radius_m": 89.1,
       "curve": -3,
       "apex_kmh": 170,
       "flat_out": false,
-      "label": "120\u00b0 crest",
+      "label": "120° crest",
       "note": "Blind crest by the village, highest point"
     },
     {
@@ -134,8 +134,8 @@
       "type": "straight",
       "start_m": 1577.9,
       "length_m": 66.8,
-      "elev_start_m": 18.0,
-      "elev_end_m": 18.0,
+      "elev_start_m": 18,
+      "elev_end_m": 18,
       "curve": 0
     },
     {
@@ -143,15 +143,15 @@
       "type": "corner",
       "start_m": 1644.7,
       "length_m": 54.4,
-      "elev_start_m": 18.0,
+      "elev_start_m": 18,
       "elev_end_m": 13.53,
       "dir": "R",
       "angle_deg": 40,
-      "radius_m": 78.0,
+      "radius_m": 78,
       "curve": 3,
       "apex_kmh": 185,
       "flat_out": false,
-      "label": "40\u00b0 downhill",
+      "label": "40° downhill",
       "note": "Car goes light over the drop"
     },
     {
@@ -169,71 +169,98 @@
       "start_m": 1754.9,
       "length_m": 108.9,
       "elev_start_m": 8.95,
-      "elev_end_m": 0.0,
+      "elev_end_m": 0,
       "dir": "L",
       "angle_deg": 80,
-      "radius_m": 78.0,
+      "radius_m": 78,
       "curve": -3,
       "apex_kmh": 175,
       "flat_out": false,
-      "label": "80\u00b0 medium",
+      "label": "80° medium",
       "note": "Exit onto the back straight"
+    },
+    {
+      "id": "back-kink",
+      "type": "corner",
+      "start_m": 1863.7,
+      "length_m": 120,
+      "elev_start_m": 0,
+      "elev_end_m": 0,
+      "dir": "R",
+      "angle_deg": 20,
+      "radius_m": 343.8,
+      "curve": 1,
+      "apex_kmh": null,
+      "flat_out": true,
+      "aero_zone": false,
+      "label": "20° kink",
+      "note": "Flat-out right kink onto the back straight"
     },
     {
       "id": "back-straight",
       "type": "straight",
-      "start_m": 1863.7,
-      "length_m": 1219.2,
-      "elev_start_m": 0.0,
-      "elev_end_m": -8.0,
+      "start_m": 1983.7,
+      "length_m": 414.6,
+      "elev_start_m": 0,
+      "elev_end_m": 3,
+      "curve": 0,
+      "aero_zone": true
+    },
+    {
+      "id": "back-straight-2",
+      "type": "straight",
+      "start_m": 2398.3,
+      "length_m": 414.6,
+      "elev_start_m": 3,
+      "elev_end_m": -8,
       "curve": 0,
       "aero_zone": true
     },
     {
       "id": "T7",
       "type": "corner",
-      "start_m": 3083.0,
+      "start_m": 2813,
       "length_m": 116.7,
-      "elev_start_m": -8.0,
-      "elev_end_m": -8.0,
+      "elev_start_m": -8,
+      "elev_end_m": -8,
       "dir": "L",
       "angle_deg": 150,
       "radius_m": 44.6,
       "curve": -6,
       "apex_kmh": 80,
       "flat_out": false,
-      "label": "150\u00b0 hairpin",
+      "label": "150° hairpin",
       "note": "Slowest corner and lowest point"
     },
     {
       "id": "str14",
       "type": "straight",
-      "start_m": 3199.6,
+      "start_m": 2929.6,
       "length_m": 133.7,
-      "elev_start_m": -8.0,
-      "elev_end_m": -8.0,
+      "elev_start_m": -8,
+      "elev_end_m": -8,
       "curve": 0
     },
     {
       "id": "T8",
       "type": "corner",
-      "start_m": 3333.3,
+      "start_m": 3063.3,
       "length_m": 81.7,
-      "elev_start_m": -8.0,
+      "elev_start_m": -8,
       "elev_end_m": -6.98,
       "dir": "R",
       "angle_deg": 60,
-      "radius_m": 78.0,
+      "radius_m": 78,
       "curve": 3,
       "apex_kmh": 150,
       "flat_out": false,
-      "label": "60\u00b0 medium",
+      "label": "60° medium",
       "note": "Starts the climb back up"
     },
     {
       "id": "str16",
       "type": "straight",
-      "start_m": 3414.9,
+      "start_m": 3144.9,
       "length_m": 334.2,
       "elev_start_m": -6.98,
       "elev_end_m": -2.78,
@@ -242,67 +269,67 @@
     {
       "id": "T9",
       "type": "corner",
-      "start_m": 3749.1,
+      "start_m": 3479.1,
       "length_m": 62.2,
       "elev_start_m": -2.78,
-      "elev_end_m": -2.0,
+      "elev_end_m": -2,
       "dir": "L",
       "angle_deg": 40,
       "radius_m": 89.1,
       "curve": -3,
       "apex_kmh": 160,
       "flat_out": false,
-      "label": "40\u00b0 medium",
+      "label": "40° medium",
       "note": "Long run in, set up wide"
     },
     {
       "id": "str18",
       "type": "straight",
-      "start_m": 3811.3,
+      "start_m": 3541.3,
       "length_m": 89.1,
-      "elev_start_m": -2.0,
-      "elev_end_m": -2.0,
+      "elev_start_m": -2,
+      "elev_end_m": -2,
       "curve": 0
     },
     {
       "id": "T10",
       "type": "corner",
-      "start_m": 3900.5,
+      "start_m": 3630.5,
       "length_m": 97.2,
-      "elev_start_m": -2.0,
-      "elev_end_m": 0.0,
+      "elev_start_m": -2,
+      "elev_end_m": 0,
       "dir": "R",
       "angle_deg": 25,
       "radius_m": 222.8,
       "curve": 1,
       "apex_kmh": null,
       "flat_out": true,
-      "label": "25\u00b0 kink",
+      "label": "25° kink",
       "note": "Flat-out at full aero"
     },
     {
       "id": "str20",
       "type": "straight",
-      "start_m": 3997.7,
+      "start_m": 3727.7,
       "length_m": 100.3,
-      "elev_start_m": 0.0,
-      "elev_end_m": 0.0,
+      "elev_start_m": 0,
+      "elev_end_m": 0,
       "curve": 0
     },
     {
       "id": "T11",
       "type": "corner",
-      "start_m": 4097.9,
+      "start_m": 3827.9,
       "length_m": 102.1,
-      "elev_start_m": 0.0,
-      "elev_end_m": 0.0,
+      "elev_start_m": 0,
+      "elev_end_m": 0,
       "dir": "L",
       "angle_deg": 75,
-      "radius_m": 78.0,
+      "radius_m": 78,
       "curve": -3,
       "apex_kmh": 140,
       "flat_out": false,
-      "label": "75\u00b0 medium",
+      "label": "75° medium",
       "note": "Exit sets up the main straight"
     }
   ],
@@ -313,13 +340,67 @@
       "side": "over"
     },
     {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 10,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
       "sprite": "trackside/grandstand",
       "at_m": 60,
       "side": "right",
-      "offset": 1.6,
+      "offset": 1.8,
       "repeat": {
         "every_m": 40,
         "count": 6
+      }
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 304,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 5
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 330,
+      "side": "right",
+      "offset": 1.5,
+      "repeat": {
+        "every_m": 120,
+        "count": 2
+      }
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 375,
+      "side": "right",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/grandstand",
+      "at_m": 420,
+      "side": "left",
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 40,
+        "count": 5
       }
     },
     {
@@ -327,6 +408,20 @@
       "at_m": 518.4,
       "side": "right",
       "offset": 1.3
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 556,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 2
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
     },
     {
       "sprite": "trackside/board-100",
@@ -341,22 +436,50 @@
       "offset": 1.3
     },
     {
-      "sprite": "trackside/board-150",
-      "at_m": 2933.0,
-      "side": "right",
-      "offset": 1.3
+      "sprite": "trackside/hoarding",
+      "at_m": 625,
+      "side": "left",
+      "offset": 1.5
     },
     {
-      "sprite": "trackside/board-100",
-      "at_m": 2983.0,
+      "sprite": "trackside/marshal-post",
+      "at_m": 635,
       "side": "right",
-      "offset": 1.3
+      "offset": 1.6
     },
     {
-      "sprite": "trackside/board-50",
-      "at_m": 3033.0,
+      "sprite": "trackside/cypress",
+      "at_m": 656,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 690,
       "side": "right",
-      "offset": 1.3
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 24,
+        "count": 3
+      }
+    },
+    {
+      "sprite": "trackside/grandstand",
+      "at_m": 692,
+      "side": "right",
+      "offset": 3.2,
+      "repeat": {
+        "every_m": 28,
+        "count": 4
+      }
     },
     {
       "sprite": "trackside/tyre-wall",
@@ -365,46 +488,56 @@
       "offset": 1.8
     },
     {
-      "sprite": "trackside/tyre-wall",
-      "at_m": 3199.6,
+      "sprite": "trackside/cypress",
+      "at_m": 783.4,
       "side": "left",
-      "offset": 1.8
-    },
-    {
-      "sprite": "trackside/marshal-post",
-      "at_m": 1391.2,
-      "side": "left",
-      "offset": 1.6
-    },
-    {
-      "sprite": "trackside/marshal-post",
-      "at_m": 3083.0,
-      "side": "left",
-      "offset": 1.6
-    },
-    {
-      "sprite": "trackside/hoarding",
-      "at_m": 300,
-      "side": "left",
-      "offset": 1.5,
+      "offset": 2.6,
       "repeat": {
-        "every_m": 120,
-        "count": 3
-      }
+        "every_m": 38,
+        "count": 4
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
     },
     {
-      "sprite": "trackside/hoarding",
-      "at_m": 2263.7,
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 829.4,
       "side": "right",
-      "offset": 1.5,
+      "offset": 2.6,
       "repeat": {
-        "every_m": 200,
-        "count": 3
-      }
+        "every_m": 46,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 875,
+      "side": "right",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 921.4,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 46,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
     },
     {
       "sprite": "trackside/cypress",
-      "at_m": 938.0,
+      "at_m": 938,
       "side": "both",
       "offset": 2.4,
       "repeat": {
@@ -417,14 +550,426 @@
       ]
     },
     {
+      "sprite": "trackside/marshal-post",
+      "at_m": 1135,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 1375,
+      "side": "right",
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 24,
+        "count": 3
+      }
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 1391.2,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 1625,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 1873.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 5
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 1875,
+      "side": "right",
+      "offset": 1.6
+    },
+    {
       "sprite": "trackside/umbrella-pine",
-      "at_m": 3333.3,
+      "at_m": 1915.7,
       "side": "right",
       "offset": 2.6,
       "repeat": {
-        "every_m": 90,
+        "every_m": 42,
+        "count": 2
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 1990,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 2041.7,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 7
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2050,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 2077.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 4
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2110,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 2125,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2200,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2230,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 2247.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 3
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2350,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2350,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 2375,
+      "side": "right",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 2383.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 3
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 2419.7,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2470,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2500,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 2503.7,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 2
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 2519.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 3
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2590,
+      "side": "right",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 2625,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 2629.7,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/hoarding",
+      "at_m": 2650,
+      "side": "left",
+      "offset": 1.5
+    },
+    {
+      "sprite": "trackside/board-150",
+      "at_m": 2663,
+      "side": "right",
+      "offset": 1.3
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 2689.7,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 34,
+        "count": 4
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/board-100",
+      "at_m": 2713,
+      "side": "right",
+      "offset": 1.3
+    },
+    {
+      "sprite": "trackside/board-50",
+      "at_m": 2763,
+      "side": "right",
+      "offset": 1.3
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 2797.7,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 42,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 2813,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/grandstand",
+      "at_m": 2822,
+      "side": "right",
+      "offset": 3.4,
+      "repeat": {
+        "every_m": 28,
         "count": 5
       }
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 2822,
+      "side": "right",
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 24,
+        "count": 5
+      }
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 2929.6,
+      "side": "left",
+      "offset": 1.8
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 3125,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/cypress",
+      "at_m": 3154.9,
+      "side": "left",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 38,
+        "count": 9
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 3154.9,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 46,
+        "count": 5
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 3375,
+      "side": "right",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/umbrella-pine",
+      "at_m": 3430.9,
+      "side": "right",
+      "offset": 2.6,
+      "repeat": {
+        "every_m": 46,
+        "count": 1
+      },
+      "scale_jitter": [
+        0.8,
+        1.25
+      ]
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 3470,
+      "side": "right",
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 24,
+        "count": 2
+      }
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 3625,
+      "side": "left",
+      "offset": 1.6
+    },
+    {
+      "sprite": "trackside/tyre-wall",
+      "at_m": 3790,
+      "side": "right",
+      "offset": 1.8,
+      "repeat": {
+        "every_m": 24,
+        "count": 3
+      }
+    },
+    {
+      "sprite": "trackside/marshal-post",
+      "at_m": 3875,
+      "side": "right",
+      "offset": 1.6
     }
   ],
   "props_note": "offset is in road half-widths from the centre line. Prop placement is a first pass for T-301 to tune.",
