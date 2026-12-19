@@ -10,6 +10,10 @@
 import { CONFIG } from '../config.js';
 import { projectAhead, findSegment } from './road.js';
 import { getSprite } from './sprites.js';
+import TEAMS from '../data/teams.json';
+
+// Garage door frames cycle through the team colours (T-314).
+const TEAM_COLORS = TEAMS.teams.map((t) => t.color);
 
 // ---- Pure geometry (tested) ----
 
@@ -591,8 +595,132 @@ function drawHoarding(ctx, s, l, start, capOn, view, theme) {
   for (let i = 0; i < N; i++) if (turnedAway(i, front, l.side)) quad(ctx, theme.hoardingBoard, i, back, bb, back, bt);
 }
 
+// ---- Pit wall and garages (T-314) ----
+
+let TI = 0; // sample interval found by seek
+let TT = 0; // position inside it, 0..1, linear in 1/depth
+
+// Locate depth d (clamped to the samples) for qx / qy. Exact on a straight, level road.
+function seek(d) {
+  let i = 0;
+  while (i < N - 1 && D[i + 1] < d) i++;
+  const a = 1 / D[i];
+  const b = 1 / D[i + 1];
+  TI = i;
+  TT = b !== a ? Math.min(1, Math.max(0, (1 / d - a) / (b - a))) : 0;
+}
+const qx = (off) => px(TI, off) + (px(TI + 1, off) - px(TI, off)) * TT;
+const qy = (h) => py(TI, h) + (py(TI + 1, h) - py(TI, h)) * TT;
+
 /**
- * Draw one side-on prop (stand or hoarding) whose centre is `d` meters ahead of the camera
+ * Bays of a garage block of length lengthM starting at `start` (depth of its near end), clamped to
+ * the depths [a, b]. Each bay is bayM long with gapM of plain wall between doors (half at each end).
+ * Returns [{ d0, d1, team }] near to far; team cycles through `teams` colours from the block's first bay.
+ */
+export function garageBays(start, lengthM, bayM, gapM, a, b, teams = TEAM_COLORS.length) {
+  const count = Math.max(1, Math.round(lengthM / bayM));
+  const step = lengthM / count;
+  const out = [];
+  for (let j = 0; j < count; j++) {
+    const d0 = Math.max(start + j * step + gapM / 2, a);
+    const d1 = Math.min(start + (j + 1) * step - gapM / 2, b);
+    if (d1 > d0) out.push({ d0, d1, team: j % teams });
+  }
+  return out;
+}
+
+// Quad on the plane at lateral `off`, between depths d0 and d1 and heights h0 and h1.
+function faceQuad(ctx, color, off, d0, d1, h0, h1) {
+  seek(d0);
+  const x0 = qx(off);
+  const y00 = qy(h0);
+  const y01 = qy(h1);
+  seek(d1);
+  const x1 = qx(off);
+  const y10 = qy(h0);
+  const y11 = qy(h1);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x0, y00);
+  ctx.lineTo(x0, y01);
+  ctx.lineTo(x1, y11);
+  ctx.lineTo(x1, y10);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// A plain box drawn interval by interval when a bend turns part of it away from the camera.
+function drawBoxFolded(ctx, l, H, faceColor, backColor, topColor, capColor, capOn, halfH) {
+  ctx.lineWidth = 1;
+  for (let i = N - 1; i >= 0; i--) {
+    if (turnedAway(i, l.back, l.side)) quad(ctx, backColor, i, l.back, 0, l.back, H);
+    if (py(i, H) > halfH) quad(ctx, topColor, i, l.front, H, l.back, H);
+    if (!turnedAway(i, l.front, l.side)) quad(ctx, faceColor, i, l.front, 0, l.front, H);
+  }
+  if (capOn) fillCap(ctx, capColor, 0, [l.front, 0, l.front, H, l.back, H, l.back, 0]);
+}
+
+// Garage block: a long low building with one door bay per team, framed in the team colour.
+function drawGarage(ctx, s, l, start, capOn, view, theme) {
+  const g = CONFIG.props.sprites[s.name].garage;
+  const halfH = view.viewport.height / 2;
+  const { front, back, heightM: H } = l;
+  const folded = anyTurnedAway(front, l.side) || anyTurnedAway(back, l.side);
+  if (folded) {
+    drawBoxFolded(ctx, l, H, theme.garageWall, theme.garageCap, theme.garageTop, theme.garageCap, capOn, halfH);
+  } else {
+    if (capOn) fillCap(ctx, theme.garageCap, 0, [front, 0, front, H, back, H, back, 0]);
+    if (py(0, H) > halfH) fillBand(ctx, theme.garageTop, front, H, back, H);
+    fillBand(ctx, theme.garageWall, front, 0, front, H);
+  }
+  const facePx = py(0, 0) - py(0, H);
+  if (facePx >= CONFIG.props.sideOn.minTexturePx) {
+    const W = view.viewport.width;
+    for (const bay of garageBays(start, l.lengthM, g.bayM, g.gapM, D[0], D[N])) {
+      seek(bay.d0);
+      const xa = qx(front);
+      const i0 = TI;
+      seek(bay.d1);
+      const xb = qx(front);
+      if (Math.max(xa, xb) < 0 || Math.min(xa, xb) > W) continue;
+      if (folded && facesAway(i0, TI, front, l.side)) continue; // the bend shows this bay from behind
+      const team = TEAM_COLORS[bay.team];
+      faceQuad(ctx, team, front, bay.d0, bay.d1, 0, g.doorM + g.frameM);
+      faceQuad(ctx, team, front, bay.d0, bay.d1, g.bandM[0], g.bandM[1]);
+      const f0 = Math.min(bay.d0 + g.frameM, bay.d1);
+      const f1 = Math.max(bay.d1 - g.frameM, f0);
+      faceQuad(ctx, theme.garageDoor, front, f0, f1, 0, g.doorM);
+    }
+  }
+  if (!folded) fillBand(ctx, theme.garageRoof, front, H - g.roofM, front, H);
+}
+
+function facesAway(i0, i1, off, side) {
+  for (let i = i0; i <= i1; i++) if (turnedAway(i, off, side)) return true;
+  return false;
+}
+
+// Pit wall: a low concrete box with a coloured stripe and a see-through debris fence on top.
+function drawPitWall(ctx, s, l, capOn, view, theme) {
+  const w = CONFIG.props.sprites[s.name].wall;
+  const halfH = view.viewport.height / 2;
+  const { front, back, heightM: H } = l;
+  const mid = (front + back) / 2;
+  const F = H + w.fenceM;
+  if (anyTurnedAway(front, l.side) || anyTurnedAway(back, l.side)) {
+    drawBoxFolded(ctx, l, H, theme.pitWall, theme.pitWallCap, theme.pitWallTop, theme.pitWallCap, capOn, halfH);
+  } else {
+    if (capOn) fillCap(ctx, theme.pitWallCap, 0, [front, 0, front, H, back, H, back, 0]);
+    if (py(0, H) > halfH) fillBand(ctx, theme.pitWallTop, front, H, back, H);
+    fillBand(ctx, theme.pitWall, front, 0, front, H);
+    fillBand(ctx, theme.pitWallStripe, front, H - w.stripeM, front, H);
+  }
+  fillBand(ctx, theme.pitFence, mid, H, mid, F);
+  fillBand(ctx, theme.pitFenceRail, mid, F - w.railM, mid, F);
+}
+
+/**
+ * Draw one side-on prop (stand, hoarding, pit wall or garage) whose centre is `d` meters ahead of the camera
  * (negative once the centre has passed). view: { segments, camera, viewport, byIndex, theme },
  * where byIndex maps segment index to the Projected entry from renderRoad (for crest clipping)
  * and theme is the broadcast theme (uses theme.trackside).
@@ -606,7 +734,10 @@ export function drawSideOn(ctx, s, d, view) {
   const capOn = D[0] === start && start >= CONFIG.props.sideOn.nearM;
   const theme = view.theme.trackside;
   const clipped = crestClip(ctx, l);
-  if (l.fasciaM != null) {
+  const def = CONFIG.props.sprites[s.name];
+  if (def.garage) drawGarage(ctx, s, l, start, capOn, view, theme);
+  else if (def.wall) drawPitWall(ctx, s, l, capOn, view, theme);
+  else if (l.fasciaM != null) {
     if (anyTurnedAway(l.front, l.side) || anyTurnedAway(l.back, l.side)) drawStandFolded(ctx, l, capOn, view, theme);
     else drawStand(ctx, s, l, start, capOn, view, theme);
   }

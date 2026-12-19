@@ -84,7 +84,7 @@ Keys: arrows or WASD to steer, throttle and brake; Space toggles aero; Shift hol
 
 ```js
 export function buildSegments(track, config = CONFIG.road) // returns Segment[]
-// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [], runoff: { left, right } } // runoff: 'grass' | 'gravel' | 'asphalt'
+// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [], runoff: { left, right }, pit? } // runoff: 'grass' | 'gravel' | 'asphalt'; pit: see Track data (T-314)
 
 export function findSegment(segments, z) // Segment at distance z, wrapping
 
@@ -228,7 +228,7 @@ Drawing (T-306): for each `Projected` `p` from `renderRoad`, far to near, draw e
 ```js
 export function drawSideOn(ctx, s, d, view) // s: a side-on segment.sprites entry; d: meters from the camera to its centre (signed)
 // view: { segments, camera, viewport, byIndex, theme }. byIndex maps segment index to renderRoad's Projected (crest clip).
-// Pure helpers, tested: sampleDepths, stripCount, sideOnLayout, uAt, postRanges.
+// Pure helpers, tested: sampleDepths, stripCount, sideOnLayout, uAt, postRanges, garageBays.
 ```
 
 Stands and hoardings (`sideOn: true` in `CONFIG.props.sprites`) are drawn as flat-shaded solids parallel to the road. `main.js` `drawScene` calls `drawSideOn` in its far-to-near item order.
@@ -238,6 +238,7 @@ Stands and hoardings (`sideOn: true` in `CONFIG.props.sprites`) are drawn as fla
 - Textures: each sample interval is split in 1/depth until perspective error is under `texTolPx` (`crowdTolPx` for the crowd); each sub-strip is two triangles filled with the image as a pattern under the triangle's exact affine map.
 - A stand on the inside of a bend can turn its back to the camera. Then it is drawn interval by interval, far to near, flat shaded, showing the back wall where it faces the camera.
 - Crest clipping: when a sample's `clipY` is above its ground line, everything is clipped to a stepped line through the samples' `clipY`.
+- Pit wall (`wall` block) and garages (`garage` block, T-314): flat boxes with no sprite file. The wall has a top stripe and a see-through debris fence; the garage face has one door bay per `bayM`, framed in team colours (`garageBays`, tested). No hit boxes until T-601.
 - Colours: `BROADCAST.trackside`. `sideOnStrips` in `game/props.js` is no longer used by the renderer; it stays for its tests.
 
 ## game/ai.js (T-302)
@@ -319,6 +320,14 @@ An optional track-level `runoff` list sets the surface beside the road (T-315), 
 ```
 
 `surface` is `grass`, `gravel` or `asphalt`; `buildSegments` maps any other name to grass. The range runs from `before_m` before the section start to `after_m` past its end and may wrap the start line. `buildSegments` sets `segment.runoff = { left, right }` on every segment (default `'grass'`). The outside of a left (`curve < 0`) corner is `'right'`. `renderRoad` paints non-grass run-off from the road edge out to `CONFIG.road.runoffDrawWidth` (2.5, same as `CONFIG.car.wallEdge`), using theme keys `gravel` and `runoff` ({ light, dark }).
+
+An optional track-level `pit` object adds a pit lane beside the road (T-314, visual only until T-601):
+
+```json
+"pit": { "side": "left", "entry_m": 3860, "exit_m": 650, "offset": 1.6, "width_m": 9, "blend_m": 60, "limiter_m": [3925, 585] }
+```
+
+`offset` is the lane's inner edge in road half-widths from the centre line, `width_m` its width, `blend_m` the length over which the outer edge grows from the inner edge at the entry and shrinks back at the exit (smoothstep). The range runs from `entry_m` to `exit_m` and may wrap the start line. `buildSegments` sets `segment.pit = { side, inner, outer, outerEnd }` (half-widths; `outer` at the segment start, `outerEnd` at its end) on every segment whose midpoint is in range, plus `limitAt` (meters into the segment) where a `limiter_m` line falls. Other segments have no `pit` field. Where the lane is full width, `segment.runoff[side]` is `'asphalt'`. `renderRoad` paints the lane after the run-off band and before the kerb: asphalt (`pitLane`), a white edge line on each side (`pitLine`, `CONFIG.road.pitLineRatio`) and the speed-limit lines (`CONFIG.road.pitLimiterM` long). The pit wall and garages are `sideOn` props in `track.props` (`trackside/pit-wall`, `trackside/garage`), drawn by `engine/sideOn.js`; garage door frames cycle through the colours in `data/teams.json`.
 
 ## v1 contracts (M4, M5, M7)
 

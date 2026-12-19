@@ -10,6 +10,8 @@ export const BROADCAST = {
     gravel: { light: '#D8C48F', dark: '#CDB87F' }, // run-off traps (T-315)
     runoff: { light: '#383C44', dark: '#33373F' }, // asphalt run-off, darker than the road
     asphalt: { light: '#42464E', dark: '#3D4149' },
+    pitLane: { light: '#4A4E56', dark: '#464A52' }, // pit lane (T-314), a shade lighter than the track
+    pitLine: '#FFFFFF', // pit lane edge and speed-limit lines
     kerb: { light: '#FFFFFF', dark: '#D94545' },
     edgeLine: '#FFFFFF',
   },
@@ -24,6 +26,11 @@ export const BROADCAST = {
     standCap: '#8A94A2', standCapEdge: '#6E7886', // camera-facing end wall and its rake edge
     roofUnder: '#4E5663', roofEdge: '#7D8796', roofTop: '#A3ACB8', post: '#5A6370',
     hoardingBoard: '#0D1117', hoardingCap: '#2A3039', hoardingTop: '#3A424E',
+    // Pit wall and garages (T-314). Door frames take the team colours from data/teams.json.
+    pitWall: '#C9CDD3', pitWallTop: '#E4E7EB', pitWallCap: '#9EA4AD', pitWallStripe: '#D94545',
+    pitFence: 'rgba(40, 46, 56, 0.35)', pitFenceRail: '#5A6370',
+    garageWall: '#D5DAE1', garageCap: '#9AA3AF', garageRoof: '#EEF1F4', garageTop: '#B4BCC7',
+    garageDoor: '#14181F', garageBand: '#2A3039',
   },
   // Broadcast HUD panels and type (T-502, T-505).
   hud: {

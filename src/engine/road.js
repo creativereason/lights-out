@@ -68,7 +68,50 @@ export function buildSegments(track, config = CONFIG.road) {
     };
   }
   applyRunoff(segments, track, sections, segLen);
+  applyPit(segments, track, cfg, segLen);
   return segments;
+}
+
+/** Smoothstep 0..1, used for the pit lane blend. */
+function smooth(t) {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+}
+
+/**
+ * Resolve track.pit onto segment.pit = { side, inner, outer, outerEnd } (T-314), in road half-widths.
+ * inner is fixed; outer (at the segment start) and outerEnd (at its end) blend from inner to
+ * inner + width over blend_m at the entry and the exit. The range wraps the lap. A segment is in range
+ * when its midpoint is. Over the full-width part, the run-off on that side becomes asphalt (T-315).
+ * limitAt, when set, is the distance in meters from the segment start to a speed-limit line.
+ */
+function applyPit(segments, track, cfg, segLen) {
+  const pit = track.pit;
+  if (!pit || (pit.side !== 'left' && pit.side !== 'right')) return;
+  const lap = track.length_m;
+  const len = wrap(pit.exit_m - pit.entry_m, lap);
+  if (!(len > 0)) return;
+  const inner = pit.offset;
+  const width = pit.width_m / cfg.roadHalfWidth;
+  const blend = Math.min(pit.blend_m ?? 0, len / 2);
+  const along = (z) => wrap(z - pit.entry_m, lap); // meters past the entry
+  const share = (u) => (u < 0 || u > len ? 0 : blend > 0 ? smooth(Math.min(u, len - u) / blend) : 1);
+  const limits = (pit.limiter_m ?? []).map((m) => wrap(m, lap));
+
+  for (const seg of segments) {
+    const u = along(seg.z + segLen / 2);
+    if (u >= len) continue;
+    const u0 = u - segLen / 2;
+    const u1 = u + segLen / 2;
+    const f0 = share(u0);
+    const f1 = share(u1);
+    seg.pit = { side: pit.side, inner, outer: inner + width * f0, outerEnd: inner + width * f1 };
+    if (f0 >= 1 && f1 >= 1) seg.runoff[pit.side] = 'asphalt';
+    for (const m of limits) {
+      const k = wrap(m - seg.z, lap);
+      if (k < segLen) seg.pit.limitAt = k;
+    }
+  }
 }
 
 // Resolve track.runoff (section-relative ranges) onto segment.runoff. Ranges may wrap the lap.
@@ -198,6 +241,54 @@ function fillStrip(ctx, color, side, a, b, x1, y1, w1, x2, y2, w2) {
   ctx.fill();
 }
 
+// Fill between fractions (a1, b1) at the near edge and (a2, b2) at the far edge, on one side.
+function fillTaper(ctx, color, side, a1, b1, a2, b2, x1, y1, w1, x2, y2, w2) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x1 + side * w1 * a1, y1);
+  ctx.lineTo(x1 + side * w1 * b1, y1);
+  ctx.lineTo(x2 + side * w2 * b2, y2);
+  ctx.lineTo(x2 + side * w2 * a2, y2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Pit lane band (T-314): asphalt from inner to outer, a white line along each edge.
+// tNear is the share of the segment cut off at the near edge, so the blend stays exact when clipped.
+function drawPit(ctx, pit, colors, cfg, c, tNear, x1, y1, w1, x2, y2, w2) {
+  const side = pit.side === 'left' ? -1 : 1;
+  const a = pit.inner;
+  const b1 = pit.outer + (pit.outerEnd - pit.outer) * tNear;
+  const b2 = pit.outerEnd;
+  if (b1 <= a && b2 <= a) return;
+  fillTaper(ctx, colors.pitLane[c], side, a, b1, a, b2, x1, y1, w1, x2, y2, w2);
+  const lw = cfg.pitLineRatio;
+  const lineColor = colors.pitLine;
+  fillTaper(ctx, lineColor, side, a, Math.min(a + lw, b1), a, Math.min(a + lw, b2), x1, y1, w1, x2, y2, w2);
+  fillTaper(ctx, lineColor, side, Math.max(a, b1 - lw), b1, Math.max(a, b2 - lw), b2, x1, y1, w1, x2, y2, w2);
+}
+
+// Speed-limit line across the pit lane, pitLimiterM long, starting seg.pit.limitAt meters into the segment.
+function drawLimiter(ctx, seg, colors, cfg, segLen, zSeg, xa, xb, camX, camY, halfW, halfH, projScale, roadW, maxY) {
+  const pit = seg.pit;
+  const ends = [pit.limitAt, pit.limitAt + cfg.pitLimiterM];
+  const pts = [];
+  for (const m of ends) {
+    const z = zSeg + m;
+    if (z <= cfg.nearPlane) return;
+    const f = Math.min(1, m / segLen);
+    const s = projScale / z;
+    const y = halfH - s * ((seg.y1 + (seg.y2 - seg.y1) * f) * cfg.elevationScale - camY);
+    if (y > maxY) return; // behind a crest
+    pts.push({ x: halfW + s * (xa + (xb - xa) * f - camX), y, w: s * roadW, f });
+  }
+  const side = pit.side === 'left' ? -1 : 1;
+  const [p, q] = pts;
+  const o1 = pit.outer + (pit.outerEnd - pit.outer) * p.f;
+  const o2 = pit.outer + (pit.outerEnd - pit.outer) * q.f;
+  fillTaper(ctx, colors.pitLine, side, pit.inner, o1, pit.inner, o2, p.x, p.y, p.w, q.x, q.y, q.w);
+}
+
 function themeRoad(theme) {
   return theme.road ?? theme;
 }
@@ -292,10 +383,13 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
 
     if (z2 <= cfg.nearPlane) continue;
 
+    const zSeg = z1; // unclipped start depth, for the pit limiter lines
+    let tNear = 0; // fraction of the segment cut away at the near edge (near plane, crest)
     let y1w = seg.y1 * ey;
     let x1w = xa;
     if (z1 < cfg.nearPlane) {
       const t = (cfg.nearPlane - z1) / segLen;
+      tNear = t;
       y1w = (seg.y1 + (seg.y2 - seg.y1) * t) * ey;
       x1w = xa + (xb - xa) * t;
       z1 = cfg.nearPlane;
@@ -325,6 +419,7 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
     // cut the quad at the clip line so it does not paint over nearer road.
     if (sy1 > maxY) {
       const t = (sy1 - maxY) / (sy1 - sy2);
+      tNear += (1 - tNear) * t;
       sx1 += (sx2 - sx1) * t;
       sw1 += (sw2 - sw1) * t;
       sy1 = maxY;
@@ -339,6 +434,13 @@ export function renderRoad(ctx, segments, camera, viewport, theme, config) {
       if (kind === 'gravel' || kind === 'asphalt') {
         const band = colors[kind === 'gravel' ? 'gravel' : 'runoff'];
         fillStrip(ctx, band[c], side, 1, cfg.runoffDrawWidth, sx1, sy1, sw1, sx2, sy2, sw2);
+      }
+    }
+
+    if (seg.pit) {
+      drawPit(ctx, seg.pit, colors, cfg, c, tNear, sx1, sy1, sw1, sx2, sy2, sw2);
+      if (seg.pit.limitAt != null) {
+        drawLimiter(ctx, seg, colors, cfg, segLen, zSeg, xa, xb, camX, camY, halfW, halfH, projScale, roadW, maxY);
       }
     }
 

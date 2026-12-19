@@ -24,6 +24,8 @@ export const CONFIG = {
     hazeAbove: 40, // px of haze band above the horizon, fading to sky
     hazeBelow: 24, // px of haze band below the horizon, fading over the ground
     hazeAlpha: 0.6, // haze opacity at the horizon line
+    pitLineRatio: 0.05, // pit lane edge lines, fraction of road half-width (T-314)
+    pitLimiterM: 0.6, // length along the road of a pit speed-limit line, meters
     runoffDrawWidth: 2.5, // matches CONFIG.car.wallEdge // half-widths from the centre line to the outer edge of a gravel or asphalt run-off band
   },
 
@@ -158,6 +160,15 @@ export const CONFIG = {
       // box: the board's bottom and top as fractions of heightM (hoarding.svg board spans y -28..-6 of 29).
       'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0, sideOn: true, lengthM: 12, depthM: 0.5,
         box: { bottom: 6 / 29, top: 28 / 29 } },
+      // Pit lane scenery (T-314), drawn by engine/sideOn.js with no sprite file. Visual only: no hit box.
+      // T-601 adds the pit wall hit and the drivable lane.
+      // wall: debris fence height above the wall, its top rail, and the coloured stripe at the wall top (m).
+      'trackside/pit-wall': { heightM: 1.1, widthM: 60, hitWidth: 0, sideOn: true, lengthM: 60, depthM: 0.4,
+        wall: { fenceM: 1.5, railM: 0.08, stripeM: 0.18 } },
+      // garage: bay length along the road and the plain wall between doors, door height, frame width,
+      // the team colour band [bottom, top] above the doors, and the roof edge (m). One bay per team, cycling.
+      'trackside/garage': { heightM: 6, widthM: 60, hitWidth: 0, sideOn: true, lengthM: 60, depthM: 12,
+        garage: { bayM: 10, gapM: 1.2, doorM: 4, frameM: 0.4, bandM: [4.7, 5.2], roofM: 0.35 } },
       'trackside/cypress': { heightM: 12, widthM: 4, hitWidth: 0.15 },
       'trackside/umbrella-pine': { heightM: 8, widthM: 5, hitWidth: 0.2 },
     },
