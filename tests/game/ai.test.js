@@ -196,6 +196,28 @@ describe('createAiCar', () => {
     }
     expect(overtake).toBe(true);
   });
+  it('defends with boost when a car is right behind, and not when defendBoost is off', () => {
+    const track = flatTrack(6000);
+    const segments = buildSegments(track);
+    const pace = buildPaceMap(track, segments);
+    const run = (cfg) => {
+      const car = createAiCar(team, 0, { ...cfg, boostCharge: 2 }); // no straight spending
+      car.z = 1000;
+      car.speed = 60;
+      const behind = createPlayerCar();
+      behind.z = 1000 - 30;
+      behind.speed = 60;
+      let boosted = false;
+      for (let i = 0; i < 60; i++) {
+        behind.z = car.z - 30;
+        car.update(DT, segments, { pace, cars: [behind, car] });
+        if (car.battery.state().boosting) boosted = true;
+      }
+      return boosted;
+    };
+    expect(run({ ...CONFIG.ai, defendBoost: true })).toBe(true);
+    expect(run({ ...CONFIG.ai, defendBoost: false })).toBe(false);
+  });
   it('does not boost on a long straight when charge is low and nobody is ahead', () => {
     const track = flatTrack(6000);
     const segments = buildSegments(track);
@@ -285,6 +307,43 @@ describe('Valle lap', () => {
 });
 
 describe('Normal race in traffic', () => {
+  const sim = (defendBoost) => {
+    const segments = buildSegments(valle);
+    const lap = valle.length_m;
+    const aiCfg = { ...aiConfigFor({ difficulty: 'normal' }), defendBoost };
+    const pace = buildPaceMap(valle, segments, aiCfg);
+    const cars = aiCfg.skills.map((_, i) => createAiCar({ ...team, id: `ai${i}`, drivers: [`Ai${i}`] }, i, aiCfg));
+    const you = createAiCar({ ...team, id: 'you', drivers: ['You'] }, 0, { ...aiCfg, ...HUMAN, skills: [1] });
+    cars.push(you);
+    cars.forEach((c, slot) => Object.assign(c, gridPosition(slot, lap)));
+    const race = createRace(cars.map((c) => ({ id: c.id, name: c.name, team, isPlayer: c === you })), lap, { ...CONFIG.race, laps: 3 });
+    race.start();
+    let aiOff = false;
+    for (let n = 0; n < 60 * 300 && !race.state().cars.every((c) => c.finished); n++) {
+      for (const c of cars) c.update(DT, segments, { pace, cars });
+      resolveCollisions(cars, segments, DT);
+      const pos = {};
+      for (const c of cars) {
+        c.z = ((c.z % lap) + lap) % lap;
+        if (c !== you && c.leftZ != null) aiOff = true;
+        pos[c.id] = { z: c.z, speed: c.speed };
+      }
+      race.update(DT, pos);
+    }
+    return { res: race.results(), aiOff };
+  };
+  it('defend boost keeps a sensible spread and the human-reference player can still win', () => {
+    for (const on of [false, true]) {
+      const { res, aiOff } = sim(on);
+      const t = res.map((r) => r.totalTime);
+      const you = res.find((r) => r.isPlayer);
+      console.log(`T-317 defendBoost=${on}: ${res.map((r) => `${r.name} ${r.totalTime.toFixed(2)}`).join(', ')}; you P${res.indexOf(you) + 1}`);
+      expect(aiOff).toBe(false);
+      expect(res.every((r) => r.finished)).toBe(true);
+      expect(Math.max(...t) - Math.min(...t)).toBeLessThan(10);
+      expect(res.indexOf(you)).toBeLessThanOrEqual(2); // not made unbeatable: stays in the podium fight
+    }
+  });
   it('3 laps from the back: no AI off-track, positions change, field stays close', () => {
     const segments = buildSegments(valle);
     const lap = valle.length_m;

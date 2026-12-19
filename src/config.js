@@ -175,6 +175,7 @@ export const CONFIG = {
     overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
     gapMinSpeed: 10, // m/s floor when turning the gap to the car ahead into seconds
     boostAttackM: 150, // boost within battery.overtakeGapS of the car ahead if no corner within this many meters
+    defendBoost: true, // an AI car with a car right behind (battery.overtakeGapS) boosts when no corner is near
     boostCharge: 0.3, boostStraightM: 200, // or when charge is at least this and no corner within this many meters
   },
   collisions: {

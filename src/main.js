@@ -136,6 +136,15 @@ function makeCar() {
   return c;
 }
 
+// On ?auto=1 the player car is an AI car with its own aero and battery; the HUD and sprites read those.
+function playerAero() {
+  return car.aero ?? aero;
+}
+
+function playerBattery() {
+  return car.battery ?? battery;
+}
+
 function resetSession() {
   aero = createAero();
   battery = createBattery();
@@ -285,7 +294,7 @@ function stepQuali(dt, ctrl, confirm) {
   if (confirm) quali.skip();
   const result = quali.result();
   if (result) {
-    weekend.finishQualifying(result.playerTime);
+    weekend.finishQualifying(result.playerTime, aiConfigFor(settings));
     enterGrid();
   }
 }
@@ -546,8 +555,8 @@ function drawBroadcastHud() {
     race: rs,
     playerId: car.id,
     start: start.state(),
-    aero: aero.state(),
-    battery: battery.state(),
+    aero: playerAero().state(),
+    battery: playerBattery().state(),
     device: input.state.device ?? 'keyboard',
     lowerThird: racing ? lowerThirds.current() : null,
     speed: car.speed * 3.6,
@@ -661,7 +670,7 @@ function drawScene(projected) {
         base = { clipY: viewport.height };
         spot = { ...lane, screenX: lane.screenX + (ai.x - camera.x) * lane.screenW };
       }
-      const frame = spriteForSteer(ai.steer);
+      const frame = spriteForSteer(ai.steer, ai.aero.state().open);
       const spinning = ai.spin > 0;
       if (spinning && Math.floor(ai.spin * 10) % 2 === 0) continue; // blink while spun
       ctx.save();
@@ -674,7 +683,7 @@ function drawScene(projected) {
       const spot = projectAhead(segments, camera, viewport, CONFIG.car.cameraLead);
       if (!spot) continue;
       if (car.spin > 0 && Math.floor(car.spin * 10) % 2 === 0) continue;
-      const frame = spriteForSteer(car.steer, aero.state().open);
+      const frame = spriteForSteer(car.steer, playerAero().state().open);
       drawCarSprite(frame.name, spot, playerTeam.color, frame.flip);
     }
   }
@@ -764,7 +773,7 @@ function renderFrame() {
   const w = CONFIG.weekend;
   const fs = finish.state();
   if (screenName() === 'finish' && fs.phase === 'cut') {
-    drawSideCut(ctx, viewport, BROADCAST, fs.progress, { color: playerTeam.color, open: aero.state().open });
+    drawSideCut(ctx, viewport, BROADCAST, fs.progress, { color: playerTeam.color, open: playerAero().state().open });
     return;
   }
   if (screenName() === 'finish' && fs.phase === 'parc') {
@@ -808,7 +817,7 @@ function applyDebug() {
   const none = { throttle: 0, brake: 0, steer: 0 };
   const w = CONFIG.weekend;
   if (dbgStage === 'grid') {
-    weekend.finishQualifying(CONFIG.session.referenceLapS + w.debugQualiOffsetS);
+    weekend.finishQualifying(CONFIG.session.referenceLapS + w.debugQualiOffsetS, aiConfigFor(settings));
     enterGrid();
   } else if (dbgRace) {
     buildRace(defaultSlots());
