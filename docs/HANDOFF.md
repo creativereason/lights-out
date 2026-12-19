@@ -11,6 +11,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-314 pit lane: lane band, pit wall, garages in team colours. Scenery only.
 
 - T-603 best-lap ghost in qualifying.
+- T-318 polish: sprite pre-warm and bucket cap (early stalls gone), touch hint fades, quit to title from pause (Q, pad Back, touch button).
 
 **Know this**
 - Agents symlink `node_modules` into worktrees. `.gitignore` had `node_modules/`, which does not match a symlink, so T-603 committed it and the merge replaced the real folder with a self-link. Fixed (`node_modules` pattern, `npm ci`). Check `git ls-files node_modules` is empty after merges.
