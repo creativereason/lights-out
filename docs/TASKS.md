@@ -63,7 +63,7 @@ Statuses: `todo` · `ready` · `in-progress` · `review` · `done` · `blocked`
 | ID | Task | Tier | LOE | Depends | Status | Owner | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T-501 | Qualifying lap that sets the grid | M | M | T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-501.md`. Reviewed by Opus. `referenceLapS` calibrated 74 to 71.7 (rolling-start solo lap at skill 1). AI quali 73.9 to 80.6 s. A reset behind the line restarts the lap |
-| T-502 | Timing tower and lower thirds in the Broadcast refined style | M | M | T-305 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-502.md`. Creates `hud/format.js`, `events.js`, `lowerthirds.js`, `tower.js`, `lights.js` |
+| T-502 | Timing tower and lower thirds in the Broadcast refined style | M | M | T-305 | done | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-502.md`. Reviewed by Opus. Tower, lower thirds, lights checked in a headless screenshot. `towerRows` returns all cars; `drawTower` swaps the player into the last row if outside the top 6. Event ids `${kind}:${carId}:${lap}` |
 | T-503 | Starting grid and results cards | S | S | T-305 | done | claude/haiku, 2026-12-18 | Brief: `docs/tasks/T-503.md`. Reviewed by Opus. Local format helpers until `hud/format.js`; grid rows need a team color from T-506. Layout literals in a LAYOUT const. Not seen in a browser yet |
 | T-504 | Finish sequence: side-view camera cut, chequered flag, parc fermé | M | M | T-305 | in-progress | claude/sonnet, 2026-12-18 | Brief: `docs/tasks/T-504.md`. Creates `game/finish.js` and `ui/finishScene.js` |
 | T-505 | Theme pass: Broadcast refined colors and type everywhere | S | S | T-403, T-502, T-503, T-504 | todo |  | Brief: `docs/tasks/T-505.md`. Values and color swaps only |
