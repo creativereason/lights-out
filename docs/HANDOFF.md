@@ -8,6 +8,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 - T-601: tyre wear always on (from 2 laps; off in qualifying), optional pit stop with an 80 km/h limiter and an automatic 2.5 s stop at the team box, AI strategy, tyre meter, PIT tags. Pit lane fixes: exit before T1 braking, gantry legs on the pit wall line, lane no longer resets the car, solid pit wall.
 
 - Finish skip fix: Enter on the finish runs the field to the flag and shows results at once (was waiting up to `finishTimeoutS`).
+- T-319 corner grip limit: the player can no longer corner 25 to 50% over apex speeds; AI recalibrated (Normal 1.3 to 3.7% off a perfect lap). Quali times use `paceExponent` 0.7. Old ghosts dropped (v2).
 - T-320 sound variation merged (status `review`, not listened to).
 
 **Next**

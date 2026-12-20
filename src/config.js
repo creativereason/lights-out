@@ -290,7 +290,8 @@ export const CONFIG = {
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
     // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 and T-319 recalibrated it.
-    referenceLapS: 63.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05],
+    referenceLapS: 63.4, paceExponent: 0.7, // fitted to T-319 flying laps (within 0.13 s, skills 0.99 to 1.04)
+    aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05],
     // rollingSpeed is under the T11 corner limit (apex 140 km/h): the run-up starts in T11 (T-319).
     runUpM: 150, rollingSpeed: 38, maxSeconds: 150,
   },

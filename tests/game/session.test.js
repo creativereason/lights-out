@@ -130,7 +130,14 @@ describe('aiQualifyingTime', () => {
     }
   });
   it('uses the formula', () => {
-    expect(aiQualifyingTime(1, cfg)).toBeCloseTo(cfg.referenceLapS / CONFIG.ai.skills[1] + cfg.aiOffsetsS[1], 9);
+    expect(aiQualifyingTime(1, cfg)).toBeCloseTo(cfg.referenceLapS / CONFIG.ai.skills[1] ** (cfg.paceExponent ?? 1) + cfg.aiOffsetsS[1], 9);
+  });
+  it('tracks the T-319 flying laps within 0.2 s (offsets aside)', () => {
+    const measured = [[1.025, 62.32], [1.009, 63.0], [0.993, 63.78], [1.04, 61.83]];
+    for (const [skill, lap] of measured) {
+      const t = aiQualifyingTime(0, { ...CONFIG.session, aiOffsetsS: [0] }, { skills: [skill] });
+      expect(Math.abs(t - lap)).toBeLessThan(0.2);
+    }
   });
 });
 

@@ -13,7 +13,8 @@ export function aiQualifyingTime(opponentIndex, config = CONFIG.session, aiConfi
   const skills = aiConfig.skills ?? CONFIG.ai.skills;
   const i = Math.min(skills.length - 1, Math.max(0, Math.floor(opponentIndex)));
   const offsets = config.aiOffsetsS ?? [];
-  return config.referenceLapS / skills[i] + (offsets[i] ?? 0);
+  // Lap time scales as skill^paceExponent: the shared corner limit (T-319) flattens the gain from skill.
+  return config.referenceLapS / skills[i] ** (config.paceExponent ?? 1) + (offsets[i] ?? 0);
 }
 
 /** Sort timed entries into grid rows. Null times (DNF) sort last, ties keep input order. */
