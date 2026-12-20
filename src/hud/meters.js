@@ -1,4 +1,4 @@
-// Aero and battery meters, bottom right of the canvas. Contract: docs/ARCHITECTURE.md, "hud/meters.js (T-403)".
+// Aero, battery and tyre meters, bottom right of the canvas (tyres: T-601). Contract: docs/ARCHITECTURE.md, "hud/meters.js (T-403)".
 // meterLayout and batteryColor are pure. drawMeters only draws; it has no tests.
 import { CONFIG } from '../config.js';
 
@@ -11,8 +11,9 @@ function meterHeight(config) {
   return labelRowHeight(config) + config.barHeight;
 }
 
-// Rect = { x, y, w, h }. Both meters share one column on the right edge. The key hint sits below the battery,
-// one labelSize tall, so the battery ends `gap` above it.
+// Rect = { x, y, w, h }. The meters share one column on the right edge. The key hint sits below the battery,
+// one labelSize tall, so the battery ends `gap` above it. The tyre meter (T-601) sits above the aero meter on
+// keyboard and pad, and below the battery on touch.
 export function meterLayout(viewport, config = CONFIG.meters, device = 'keyboard') {
   const h = meterHeight(config);
   if (device === 'touch') {
@@ -20,13 +21,22 @@ export function meterLayout(viewport, config = CONFIG.meters, device = 'keyboard
     const t = CONFIG.hudTouch.meters;
     const tx = viewport.width - t.right - config.barWidth;
     const taero = { x: tx, y: t.top, w: config.barWidth, h };
-    return { aero: taero, battery: { x: tx, y: taero.y + h + config.gap, w: config.barWidth, h } };
+    const tbattery = { x: tx, y: taero.y + h + config.gap, w: config.barWidth, h };
+    return { aero: taero, battery: tbattery, tyres: { x: tx, y: tbattery.y + h + config.gap, w: config.barWidth, h } };
   }
   const x = viewport.width - config.pad - config.barWidth;
   const hintTop = viewport.height - config.pad - config.labelSize;
   const battery = { x, y: hintTop - config.gap - h, w: config.barWidth, h };
   const aero = { x, y: battery.y - config.gap - h, w: config.barWidth, h };
-  return { aero, battery };
+  const tyres = { x, y: aero.y - config.gap - h, w: config.barWidth, h };
+  return { aero, battery, tyres };
+}
+
+// Tyre bar colour (T-601): accent on good tyres, warn from tyres.warnShare of the cliff, danger past the cliff.
+export function tyreColor(state, theme, config = CONFIG.tyres) {
+  if (state.wear >= config.cliffWear) return theme.hud.danger;
+  if (state.wear >= config.cliffWear * config.warnShare) return theme.hud.warn;
+  return theme.hud.accent;
 }
 
 // Battery bar colour. A low battery flashes between warn and textDim at flashHz. Otherwise boosting shows the
@@ -116,6 +126,21 @@ function drawBattery(ctx, rect, theme, battery, nowS, config) {
   drawBar(ctx, rect, battery.charge, batteryColor(battery, theme, nowS), theme.hud.panelEdge, config.barHeight);
 }
 
+// Tyre meter (T-601): the bar is the life left (1 - wear), the right label the wear in percent.
+function drawTyres(ctx, rect, theme, tyres, config) {
+  const rowH = labelRowHeight(config);
+  ctx.font = `600 ${config.labelSize}px ${theme.hud.fontFamily}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = theme.hud.textDim;
+  ctx.fillText('TYRES', rect.x, rect.y + rowH / 2);
+  const color = tyreColor(tyres, theme);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = color === theme.hud.accent ? theme.hud.textDim : color;
+  ctx.fillText(`WEAR ${Math.round(tyres.wear * 100)}%`, rect.x + rect.w, rect.y + rowH / 2);
+  drawBar(ctx, rect, 1 - tyres.wear, color, theme.hud.panelEdge, config.barHeight);
+}
+
 function keyHint(device) {
   if (device === 'pad') {
     const labels = CONFIG.input.pad.labels;
@@ -131,6 +156,7 @@ export function drawMeters(ctx, viewport, theme, data, nowS = 0) {
   ctx.save();
   drawAero(ctx, layout.aero, theme, data.aero, config);
   drawBattery(ctx, layout.battery, theme, data.battery, nowS, config);
+  if (data.tyres) drawTyres(ctx, layout.tyres, theme, data.tyres, config);
 
   ctx.font = `${config.labelSize}px ${theme.hud.fontFamily}`;
   ctx.fillStyle = theme.hud.textDim;

@@ -153,6 +153,7 @@ export function createPlayerCar(config = CONFIG.car) {
     leftZ: null,
     gravelTime: 0,
     surface: 'track',
+    tyres: null, // createTyres() (T-601); null means grip 1 and no wear
     wallHit: false, // true for the step a pit wall contact happened (T-601), for the impact cue
     wallCooldown: 0,
 
@@ -162,6 +163,9 @@ export function createPlayerCar(config = CONFIG.car) {
       const brake = inputState.brake ?? 0;
       car.steer = inputState.steer ?? 0;
 
+      // Tyre grip (T-601): scales the slide limit, braking and low-speed traction. Never top speed.
+      const grip = car.tyres ? car.tyres.state().grip : 1;
+      const traction = grip + (1 - grip) * Math.min(1, car.speed / CONFIG.tyres.tractionSpeed);
       const surface = surfaceAt(car.x, segment, cfg);
       const offRoad = isOffRoad(surface);
       const hadHold = car.hold > 0;
@@ -171,12 +175,12 @@ export function createPlayerCar(config = CONFIG.car) {
       if (holding) {
         car.speed = 0;
       } else if (surface === 'grass') {
-        if (brake > 0) car.speed -= cfg.brake * 0.5 * brake * dt;
+        if (brake > 0) car.speed -= cfg.brake * 0.5 * brake * grip * dt;
         if (car.speed > cfg.grassMaxSpeed) car.speed -= cfg.grassOverDecel * dt;
         else if (throttle > 0) car.speed = Math.min(cfg.grassMaxSpeed, car.speed + cfg.grassAccel * throttle * dt);
         else car.speed -= cfg.grassDecel * dt;
       } else if (surface === 'gravel') {
-        if (brake > 0) car.speed -= cfg.brake * 0.5 * brake * dt;
+        if (brake > 0) car.speed -= cfg.brake * 0.5 * brake * grip * dt;
         car.speed -= cfg.gravelDecel * dt;
         if (throttle > 0 && car.speed < cfg.gravelMaxSpeed) {
           car.speed = Math.min(cfg.gravelMaxSpeed, car.speed + cfg.gravelAccel * throttle * dt);
@@ -186,11 +190,11 @@ export function createPlayerCar(config = CONFIG.car) {
         const before = car.speed;
         const rel = car.speed / m.maxSpeedScale;
         const drag = cfg.dragCoeff * rel * rel;
-        if (throttle > 0) car.speed += (cfg.accel * m.accelScale * throttle - drag * cfg.throttleDragShare) * dt;
+        if (throttle > 0) car.speed += (cfg.accel * m.accelScale * throttle * traction - drag * cfg.throttleDragShare) * dt;
         if (brake > 0) {
           const ratio = Math.min(1, car.speed / cfg.maxSpeed);
           const strength = cfg.brakeLowFactor + (1 - cfg.brakeLowFactor) * ratio;
-          car.speed -= (cfg.brake * strength * brake + drag) * dt;
+          car.speed -= (cfg.brake * strength * brake * grip + drag) * dt;
         }
         if (throttle === 0 && brake === 0) car.speed -= (cfg.coastDecel + drag) * dt;
         let cap = topSpeed;
@@ -214,7 +218,8 @@ export function createPlayerCar(config = CONFIG.car) {
       car.x += car.steer * cfg.steerRate * m.steerScale * steerRatio * dt;
 
       const curve = segment?.curve ?? 0;
-      car.x -= curve * cfg.centrifugal * m.centrifugalScale * speedRatio * speedRatio * dt;
+      const push = curve * cfg.centrifugal * m.centrifugalScale * speedRatio * speedRatio;
+      car.x -= (push / grip) * dt;
 
       // Pit wall (T-601): a glancing contact clamps x and scrubs speed once per pitWallCooldown.
       car.wallHit = false;
@@ -229,6 +234,8 @@ export function createPlayerCar(config = CONFIG.car) {
       car.z += car.speed * dt;
 
       car.surface = surfaceAt(car.x, segment, cfg);
+      // Wear: lateral is the share of the steer limit the corner uses, as on new tyres.
+      if (car.tyres) car.tyres.update(dt, { speed: car.speed, lateral: push / (cfg.steerRate * m.steerScale), brake, throttle, surface: car.surface });
       updateOffTrack(car, dt, exitZ, cfg, car.surface, segment);
 
       // Hold counts down off the road too, so a spin that ends on the grass cannot hold forever.

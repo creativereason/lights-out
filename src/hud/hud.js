@@ -15,7 +15,7 @@ export function readoutRect(viewport, hasLap, device = 'keyboard', cfg = CONFIG.
   return { x: viewport.width - right - cfg.panelWidth, y: cfg.pad, w: cfg.panelWidth, h };
 }
 
-// hud: { race, playerId, start, aero, battery, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
+// hud: { race, playerId, start, aero, battery, tyres?, pitLimiter?, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
 export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   const cfg = CONFIG.readout;
   const touch = hud.device === 'touch';
@@ -46,5 +46,5 @@ export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   ctx.restore();
 
   if (hud.lowerThird) drawLowerThird(ctx, viewport, theme, hud.lowerThird, touch ? lowerThirdConfig() : CONFIG.lowerThirds);
-  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, device: hud.device }, nowS);
+  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, tyres: hud.tyres, device: hud.device }, nowS);
 }

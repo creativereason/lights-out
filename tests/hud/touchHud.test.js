@@ -13,6 +13,7 @@ const meters = meterLayout(vp, CONFIG.meters, 'touch');
 const touchRects = {
   aero: meters.aero,
   battery: meters.battery,
+  tyres: meters.tyres, // T-601
   readoutLap: readoutRect(vp, true, 'touch'),
   readout: readoutRect(vp, false, 'touch'),
   tower: towerRect(10, towerConfig()),

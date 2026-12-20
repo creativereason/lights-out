@@ -9,6 +9,7 @@ import { findSegment } from '../engine/road.js';
 
 const KMH_TO_MS = 1 / 3.6;
 const MAX_TARGET_X = 0.85;
+const GRIP_STEP = 0.005;
 
 function segLength(segments) {
   return segments.length > 1 ? segments[1].z - segments[0].z : 1;
@@ -152,7 +153,12 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     const lap = segLen * segments.length;
     const seg = findSegment(segments, car.z);
     const idx = seg.index;
-    const { corner: cornerScale, share } = skillPace(car.skill, cfg);
+    const { corner: skillCorner, share: skillShare } = skillPace(car.skill, cfg);
+    // Tyre grip (T-601) lowers the corner caps and the braking plan, as it lowers the car's real limits.
+    // Quantized so the braking tables stay few.
+    const grip = car.tyres ? Math.round(car.tyres.state().grip / GRIP_STEP) * GRIP_STEP : 1;
+    const cornerScale = skillCorner * grip;
+    const share = skillShare * grip;
 
     // Nearest car ahead (any lateral position) for the battery gap, and the closest one in our lane.
     const lineX = pace ? pace.line[idx] : 0;
@@ -225,7 +231,8 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
 
     // Steering: proportional to error, plus feed-forward against centrifugal drift.
     const speedRatio = car.speed / carCfg.maxSpeed;
-    const feedForward = (seg.curve * carCfg.centrifugal * mods.centrifugalScale * speedRatio) / (carCfg.steerRate * mods.steerScale);
+    const realGrip = car.tyres ? car.tyres.state().grip : 1;
+    const feedForward = (seg.curve * carCfg.centrifugal * mods.centrifugalScale * speedRatio) / (carCfg.steerRate * mods.steerScale * realGrip);
     const steer = Math.min(1, Math.max(-1, cfg.steerGain * (targetX - car.x) + feedForward));
 
     baseUpdate(dt, { steer, throttle, brake }, seg, mods);

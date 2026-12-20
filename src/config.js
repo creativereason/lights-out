@@ -225,6 +225,20 @@ export const CONFIG = {
     switchSeconds: 0.4, autoCloseBrake: 0.3,
     openAccelScale: 1.1, openMaxSpeedScale: 1.06, openCentrifugalScale: 1.35, openSteerScale: 0.85,
   },
+  // Tyre wear (T-601), game/tyres.js. Always on in a race of minLaps or more; off in qualifying.
+  tyres: {
+    // grip 1 new, gripAtCliff at the cliff, minGrip at wear 1. Corner speed scales with grip, so these are steep on
+    // purpose: on 3 laps, worn tyres must cost about what a pit stop does (T-601 sim, see docs/ARCHITECTURE.md).
+    cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.65,
+    cliffShare: 0.6, // with no stop, reference driving reaches the cliff at this share of the race distance
+    minLaps: 2, // shorter races: wear off
+    lateralGain: 1, brakeGain: 0.5, // extra wear per meter for cornering load (share of the steer limit) and brake
+    spinSpeed: 30, spinM: 20, // wheelspin below spinSpeed m/s; a second of full spin wears like spinM meters
+    kerbScale: 1.5, offScale: 2, // wear per meter on kerbs and on any run-off
+    refLoad: 1.22, // mean load over a clean reference lap (measured), so the rate hits the cliff at cliffShare
+    tractionSpeed: 40, // m/s; below it, throttle traction falls toward grip (at a standstill, accel * grip)
+    warnShare: 0.85, // HUD: the meter turns warn at this share of cliffWear
+  },
   battery: {
     startCharge: 0.5, harvestPerSecond: 0.25, harvestRefSpeed: 60, drainPerSecond: 0.2, minToBoost: 0.02, lowWarn: 0.15,
     boostAccelScale: 1.5, boostMaxSpeedScale: 1.04,

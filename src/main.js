@@ -14,6 +14,7 @@ import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
 import { createAero } from './game/aero.js';
 import { createBattery } from './game/battery.js';
+import { createTyres } from './game/tyres.js';
 import { drawHud } from './hud/hud.js';
 import { formatTime } from './hud/format.js';
 import { deriveEvents } from './hud/events.js';
@@ -66,6 +67,7 @@ const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.t
 //   ?stage=grid|flag|cut|parc|results jumps to that stage with the player on autopilot.
 //   ?noghost=1 hides the best-lap ghost in qualifying (T-603).
 //   ?aero=1 holds the aero toggle on, ?boost=1 holds boost and throttle down (for screenshots).
+//   ?wear=0..1 sets the player's race tyre wear at the start (T-601).
 const params = new URLSearchParams(window.location.search);
 const dbgStage = params.get('stage');
 const debugAuto = params.has('ff') || params.get('auto') === '1' || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
@@ -73,9 +75,10 @@ const dbgRace = params.get('skipq') === '1' || params.has('ff') || params.get('g
 const dbgNoGhost = params.get('noghost') === '1';
 const dbgAero = params.get('aero') === '1';
 const dbgBoost = params.get('boost') === '1';
+const dbgWear = params.has('wear') ? parseFloat(params.get('wear')) : null;
 
 // Any debug parameter bypasses the title screen. ?title=1 forces it.
-const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze'];
+const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze', 'wear'];
 const bypassTitle = DEBUG_KEYS.some((k) => params.has(k)) && params.get('title') !== '1';
 const initialScreen = !bypassTitle ? 'title' : dbgStage === 'grid' ? 'grid' : dbgRace ? 'race' : 'quali';
 const screens = createScreens(initialScreen);
@@ -193,6 +196,7 @@ function beginQuali() {
   resetSession();
   touchHintT = 0;
   car = makeCar();
+  car.tyres = createTyres(); // qualifying: fresh tyres, wear off (T-601)
   aiCars = [];
   allCars = [car];
   race = null;
@@ -247,6 +251,9 @@ function buildRace(slots) {
     }
   });
   allCars = [car, ...aiCars];
+  // Tyres (T-601): every car starts the race on fresh tyres; the wear rate comes from the lap count.
+  for (const c of allCars) c.tyres = createTyres({ laps: settings.laps, lapLength });
+  if (dbgWear != null) car.tyres.setWear(dbgWear);
   race = createRace(entries, lapLength, { ...CONFIG.race, laps: settings.laps });
   start = createStart();
   startSound.update(start.state()); // re-arms the cues
@@ -662,6 +669,7 @@ function drawBroadcastHud() {
     start: start.state(),
     aero: playerAero().state(),
     battery: playerBattery().state(),
+    tyres: car.tyres ? car.tyres.state() : null,
     device: input.state.device ?? 'keyboard',
     lowerThird: racing ? lowerThirds.current() : null,
     speed: car.speed * 3.6,

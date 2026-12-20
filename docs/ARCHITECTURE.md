@@ -19,10 +19,11 @@ src/
   game/race.js         sessions, laps, positions, timing (M3)
   game/aero.js         active aero state and physics modifiers (M4)
   game/battery.js      harvest, boost, overtake boost (M4)
+  game/tyres.js        tyre wear and grip (T-601)
   game/session.js      qualifying and the grid it sets (M5)
   game/finish.js       finish sequence timing (M5)
   input/gamepad.js     Gamepad API reader, merged by input.js (M2)
-  hud/meters.js        aero and battery meters (M4)
+  hud/meters.js        aero, battery and tyre meters (M4, T-601)
   hud/tower.js, lights.js, lowerthirds.js, events.js, format.js   broadcast HUD (M5)
   hud/hud.js           one drawHud facade over the hud modules (M5)
   ui/screens.js        screen state machine and menu model (M7)
@@ -339,7 +340,7 @@ These contracts cover everything left for v1. Config blocks and theme keys for a
 ### Who edits what
 
 - `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. After v1: T-311 (one line, reaction format), then T-205, then T-206. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
-- `src/game/car.js`: T-401, then T-315 (surfaces).
+- `src/game/car.js`: T-401, then T-315 (surfaces), then T-601 (pit wall, wall limit, tyre grip).
 - `src/input/input.js`: T-201, then T-204 (touch merge).
 - `src/theme/broadcast.js`: keys are pre-added; T-505 changes values and swaps hard-coded colors for theme keys in the hud and ui modules.
 - Every other new file has one owning task, named in its section.
@@ -364,6 +365,29 @@ export function spriteForSteer(steer, aeroOpen = false, config = CONFIG.car)
 ```
 
 AI cars never pass `mods`. They stay closed and boost-free in v1.
+
+### game/tyres.js (T-601)
+
+```js
+export function createTyres(config = {}) // returns Tyres. config: CONFIG.tyres overrides plus { laps, lapLength } or { rate }, and optional { wear }
+// Tyres: {
+//   rate                                         wear per meter of reference driving; 0 = wear off
+//   update(dt, { speed, lateral, brake, throttle, surface })   once per fixed step (car.js calls it)
+//   state()                                      { wear: 0..1, grip, cliff }   cliff: wear >= warnShare * cliffWear
+//   fit()                                        fresh tyres: wear 0, grip 1
+//   setWear(w)                                   debug and tests
+// }
+export function wearRate(laps, lapLength, config) // cliffWear / (cliffShare * laps * lapLength * refLoad); 0 below minLaps
+export function gripAt(wear, config)              // 1 -> gripAtCliff (linear) at cliffWear -> minGrip at 1 (fast fall, 1 - (1 - t)^2)
+export function wearStep(dt, input, config)        // speed * dt * load + spinM * spin * dt
+export function surfaceScale(surface, config)      // kerbScale on kerbs, offScale on any run-off, else 1
+```
+
+Pure, no DOM. `load = (1 + lateralGain * |lateral| + brakeGain * brake) * surfaceScale(surface)`; `lateral` is the share of the steer limit the corner uses (`curve * centrifugal * centrifugalScale * speedRatio^2 / (steerRate * steerScale)`), `spin = throttle * max(0, 1 - speed / spinSpeed)`. `refLoad` is the mean load of a clean skill-1 lap of Valle (measured 1.22), so with no stop a reference driver reaches the cliff at `cliffShare` of the race distance at any lap count from 2 to 5. Races shorter than `minLaps` (2) and qualifying have no wear. Wear is always on in a race: there is no setting for it.
+
+Every car (player and AI) holds `car.tyres` (main.js sets it per session; `createPlayerCar` starts with `null`, meaning grip 1 and no wear). `car.update` reads `grip` and applies it: the curve push is divided by `grip` (corner speed at the slide limit scales with grip), brake decel is multiplied by `grip`, and throttle accel by `traction = grip + (1 - grip) * min(1, speed / tractionSpeed)`. Top speed is unchanged. The AI multiplies its corner caps and its planned brake share by its grip (quantized to 0.005) and divides its centrifugal feed-forward by it.
+
+Grip is steep on purpose. Corner speed is linear in grip here, and a stop costs about 19 s; for worn tyres to cost about what a stop does on 3 laps, dead tyres must lose about 20 s a lap (T-601 sim: grip 0.88 costs 5.3 s a lap, 0.65 about 20 s).
 
 ### game/aero.js (T-401)
 
@@ -396,11 +420,14 @@ export function createBattery(config = CONFIG.battery) // returns Battery
 ### hud/meters.js (T-403)
 
 ```js
-export function meterLayout(viewport, config = CONFIG.meters) // { aero: Rect, battery: Rect }, Rect = { x, y, w, h }
+export function meterLayout(viewport, config = CONFIG.meters, device) // { aero, battery, tyres }: Rect = { x, y, w, h }
 export function batteryColor(state, theme, nowS) // string; accent normally, warn when low (flashes at flashHz), boost color while boosting
-export function drawMeters(ctx, viewport, theme, data, nowS = 0) // draws both meters
-// data: { aero: Aero.state(), battery: Battery.state(), device: 'keyboard' | 'pad' }
+export function tyreColor(state, theme, config = CONFIG.tyres) // accent; warn from warnShare * cliffWear; danger from cliffWear (T-601)
+export function drawMeters(ctx, viewport, theme, data, nowS = 0) // draws the meters
+// data: { aero: Aero.state(), battery: Battery.state(), tyres?: Tyres.state(), device: 'keyboard' | 'pad' | 'touch' }
 ```
+
+Tyre meter (T-601): `TYRES` label, `WEAR n%` on the right, and a bar showing the life left (`1 - wear`) in `tyreColor`. On keyboard and pad it sits `gap` above the aero meter; on touch (`hudTouch`) `gap` below the battery, clear of the touch zones.
 
 Layout and `batteryColor` are pure and tested. The aero meter is a labelled pill: `OPEN` (accent), `CLOSED` (neutral) or `ARMED` (outline), with a thin bar for `amount`. The battery meter is a horizontal bar with a `BOOST` or `OVERTAKE` tag while active. Colors come from `theme.hud`.
 
@@ -447,7 +474,7 @@ export function drawLights(ctx, viewport, theme, startState, config = CONFIG.lig
 
 ```js
 export function drawHud(ctx, viewport, theme, hud, nowS) // draws tower, meters, lights, lower third and the lap and speed readout
-// hud: { race: Race.state(), playerId, start: Start.state(), aero, battery, device, lowerThird, speed, lapTime, showTower }
+// hud: { race: Race.state(), playerId, start: Start.state(), aero, battery, tyres?, pitLimiter?, device, lowerThird, speed, lapTime, showTower }
 ```
 
 This file only composes the modules above. T-506 writes it. Until then `main.js` imports `meters.js`, `tower.js` and `lights.js` directly.
