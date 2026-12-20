@@ -28,15 +28,22 @@ export function smoothTop(r, start) {
   return t * t * (3 - 2 * t);
 }
 
-/** Crowd level 0..1 from the distance in metres to the nearest grandstand: 1 within nearM, 0 past farM. */
+/**
+ * Crowd level 0..1 from the distance in metres to the nearest grandstand (T-321 curve).
+ * Silent at `farM` (about 400 m), `midLevel` at `midM`, then a steep rise to full at `nearM` (about 60 m).
+ */
 export function crowdLevel(distanceM, config = CONFIG.audio.crowd) {
   if (!Number.isFinite(distanceM)) return 0;
-  const { nearM, farM } = config;
+  const { nearM, midM, farM, midLevel } = config;
   const d = Math.abs(distanceM);
   if (d <= nearM) return 1;
   if (d >= farM) return 0;
-  const t = (d - nearM) / (farM - nearM);
-  return 1 - t * t * (3 - 2 * t); // smoothstep
+  if (d >= midM) {
+    const t = (d - midM) / (farM - midM);
+    return midLevel * Math.pow(1 - t, config.farPower ?? 2);
+  }
+  const u = (midM - d) / (midM - nearM); // 0 at midM, 1 at nearM
+  return midLevel + (1 - midLevel) * Math.pow(u, config.nearPower ?? 1.5);
 }
 
 /**
@@ -58,6 +65,34 @@ export function nearestSpriteDistances(segments, segmentLength, name = 'tracksid
     out[i] = best * segmentLength;
   }
   return out;
+}
+
+/**
+ * Like nearestSpriteDistances, plus which side the nearest stand is on (-1 left, 1 right, 0 none), from the sprite's side.
+ * Returns `{ distance[], side[] }`, one entry per segment. Computed once.
+ */
+export function nearestSpriteTable(segments, segmentLength, name = 'trackside/grandstand') {
+  const n = segments.length;
+  const distance = new Array(n).fill(Infinity);
+  const side = new Array(n).fill(0);
+  const hits = [];
+  for (let i = 0; i < n; i++) {
+    const sp = (segments[i].sprites ?? []).find((s) => s.name === name);
+    if (sp) hits.push({ i, side: Math.sign(sp.side ?? sp.offset ?? 0) });
+  }
+  if (hits.length === 0) return { distance, side };
+  for (let i = 0; i < n; i++) {
+    let best = n;
+    let bestSide = 0;
+    for (const h of hits) {
+      const d = Math.abs(i - h.i);
+      const w = Math.min(d, n - d);
+      if (w < best) { best = w; bestSide = h.side; }
+    }
+    distance[i] = best * segmentLength;
+    side[i] = bestSide;
+  }
+  return { distance, side };
 }
 
 /**
