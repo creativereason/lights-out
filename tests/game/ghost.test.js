@@ -74,10 +74,22 @@ describe('encoding', () => {
     expect(decodeLap(null)).toBeNull();
     expect(decodeLap('')).toBeNull();
     expect(decodeLap('garbage')).toBeNull();
-    expect(decodeLap(str.replace(/^1;/, '0;'))).toBeNull();
-    expect(decodeLap(str.replace(/^1;/, '2;'))).toBeNull();
+    const v = CONFIG.ghost.version;
+    expect(str.startsWith(`${v};`)).toBe(true);
+    expect(decodeLap(str)).not.toBeNull();
+    expect(decodeLap(str.replace(/^\d+;/, `${v - 1};`))).toBeNull();
+    expect(decodeLap(str.replace(/^\d+;/, `${v + 1};`))).toBeNull();
     expect(decodeLap(`${str} 1,2,x,0`)).toBeNull();
     expect(decodeLap(str.slice(0, str.length - 3))).toBeNull();
+  });
+  it('drops a lap stored before the corner grip limit (version 1, T-319)', () => {
+    expect(CONFIG.ghost.version).toBeGreaterThanOrEqual(2);
+    const old = encodeLap(record(50, 1), { ...CONFIG.ghost, version: 1 });
+    expect(old.startsWith('1;')).toBe(true);
+    expect(decodeLap(old)).toBeNull();
+    const st = fakeStorage();
+    st.setItem(storageKey('valle'), old);
+    expect(loadGhost(st, 'valle')).toBeNull();
   });
   it('keys by track id', () => {
     expect(storageKey('valle')).toBe('lightsout.ghost.valle');

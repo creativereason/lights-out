@@ -68,6 +68,7 @@ export function buildSegments(track, config = CONFIG.road) {
     };
   }
   applyRunoff(segments, track, sections, segLen);
+  applyGrip(segments, track, sections, cfg, segLen);
   applyPit(segments, track, cfg, segLen);
   return segments;
 }
@@ -117,6 +118,30 @@ function applyPit(segments, track, cfg, segLen) {
     for (const m of limits) {
       const k = wrap(m - seg.z, lap);
       if (k < segLen) seg.pit.limitAt = k;
+    }
+  }
+}
+
+/**
+ * Resolve each corner's apex_kmh onto segment.gripSpeed (T-319), in m/s: the reference corner speed the shared
+ * corner limit in game/car.js builds on. Sections without apex_kmh (straights, flat-out kinks) leave Infinity.
+ * Inside a corner the limit blends in over the first gripBlendM[0] meters and out over the last gripBlendM[1], in
+ * curvature terms: gripSpeed = apex / sqrt(w), with w a smoothstep from 0 at the corner's ends to 1 inside, so the
+ * limit falls from Infinity to the apex speed with no step. A segment takes the value at its midpoint.
+ */
+function applyGrip(segments, track, sections, cfg, segLen) {
+  for (const seg of segments) seg.gripSpeed = Infinity;
+  const [bIn, bOut] = Array.isArray(cfg.gripBlendM) ? cfg.gripBlendM : [cfg.gripBlendM ?? 0, cfg.gripBlendM ?? 0];
+  const lap = track.length_m;
+  for (const sec of sections) {
+    if (!(sec.apex_kmh > 0)) continue;
+    const apex = sec.apex_kmh / 3.6;
+    const len = sec.length_m;
+    for (const seg of segments) {
+      const u = wrap(seg.z + segLen / 2 - sec.start_m, lap);
+      if (u >= len) continue;
+      const w = Math.min(bIn > 0 ? smooth(u / bIn) : 1, bOut > 0 ? smooth((len - u) / bOut) : 1);
+      seg.gripSpeed = w > 0 ? apex / Math.sqrt(w) : Infinity;
     }
   }
 }

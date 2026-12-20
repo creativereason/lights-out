@@ -39,10 +39,16 @@ export function buildPaceMap(track, segments, config = CONFIG.ai) {
   const corner = new Array(segments.length);
   const line = new Array(segments.length).fill(0);
 
+  // The car's own corner data (T-319): segment.gripSpeed, blended in and out of each corner. Segments built without
+  // it fall back to the section's apex_kmh.
   const byId = new Map(sections.map((s) => [s.id, s]));
   for (let i = 0; i < segments.length; i++) {
-    const s = byId.get(segments[i].sectionId);
-    corner[i] = s && s.apex_kmh ? s.apex_kmh * KMH_TO_MS : Infinity;
+    const g = segments[i].gripSpeed;
+    if (g !== undefined) corner[i] = g;
+    else {
+      const s = byId.get(segments[i].sectionId);
+      corner[i] = s && s.apex_kmh ? s.apex_kmh * KMH_TO_MS : Infinity;
+    }
   }
 
   const bends = sections.filter((s) => s.curve && Math.abs(s.curve) > 0 && s.type === 'corner');
@@ -139,7 +145,8 @@ export function brakeFromSpeed(cap, distance, share, carCfg = CONFIG.car) {
 /** Corner speed factor and planned brake share for a skill. Skill 1 is the reference driver. */
 export function skillPace(skill, config = CONFIG.ai) {
   const cfg = { ...CONFIG.ai, ...config };
-  const corner = 1 + cfg.cornerSkillGain * (skill - 1);
+  // Never plan past the car's own corner limit (T-319): cornerMax defaults to 1 + car.cornerMargin.
+  const corner = Math.min(cfg.cornerMax ?? 1 + CONFIG.car.cornerMargin, 1 + cfg.cornerSkillGain * (skill - 1));
   const share = Math.min(1, Math.max(cfg.brakeShareMin, cfg.brakeShare + cfg.brakeShareGain * (skill - 1)));
   return { corner, share };
 }
@@ -280,7 +287,9 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
         if (!Number.isFinite(cap)) continue;
         const distance = Math.max(0, n * segLen - into);
         if (distance < toCorner) toCorner = distance;
-        target = Math.min(target, brakeFromSpeed(cap * cornerScale, distance, share, carCfg));
+        // Plan to reach the cap brakeLeadS early: the brake band lags the plan by a couple of m/s (T-319).
+        const lead = Math.max(0, distance - car.speed * cfg.brakeLeadS);
+        target = Math.min(target, brakeFromSpeed(cap * cornerScale, lead, share, carCfg));
       }
     }
 
