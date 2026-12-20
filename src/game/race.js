@@ -28,6 +28,7 @@ export function createRace(entries, lapLength, config = CONFIG.race) {
       distance: z - lapLength, maxDistance: z - lapLength,
       lapStart: 0, lastLap: null, bestLap: null,
       finished: false, finishTime: null, penalty: 0,
+      pitStops: 0, inPit: false, // T-601
     };
   });
   const byId = new Map(cars.map((c) => [c.id, c]));
@@ -72,6 +73,8 @@ export function createRace(entries, lapLength, config = CONFIG.race) {
         const p = positions[c.id];
         if (!p) continue;
         c.speed = p.speed;
+        if (p.pitStops != null) c.pitStops = p.pitStops;
+        if (p.inPit != null) c.inPit = Boolean(p.inPit);
         const prevDist = c.distance;
         if (!c.finished) c.distance += wrapDelta(p.z - c.z, lapLength);
         c.z = p.z;
@@ -102,6 +105,7 @@ export function createRace(entries, lapLength, config = CONFIG.race) {
             gapAhead: ahead ? (ahead.distance - c.distance) / spd : null,
             gapLeader: ahead ? (leader.distance - c.distance) / spd : null,
             finished: c.finished, finishTime: c.finishTime, penalty: c.penalty,
+            pitStops: c.pitStops, inPit: c.inPit,
           };
         }),
       };
@@ -118,7 +122,7 @@ export function createRace(entries, lapLength, config = CONFIG.race) {
       return rows.map(({ c, total }, i) => ({
         position: i + 1, id: c.id, name: c.name, team: c.team, isPlayer: c.isPlayer,
         laps: Math.min(config.laps, Math.max(0, Math.floor(c.distance / lapLength))),
-        totalTime: total, bestLap: c.bestLap, penalty: c.penalty, finished: c.finished,
+        totalTime: total, bestLap: c.bestLap, penalty: c.penalty, finished: c.finished, pitStops: c.pitStops,
       }));
     },
   };

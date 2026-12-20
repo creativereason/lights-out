@@ -74,6 +74,9 @@ export const CONFIG = {
     gravelDecel: 35, gravelAccel: 1, gravelMaxSpeed: 5, gravelSteerScale: 0.3, // a trap
     gravelStuckSpeed: 3, gravelLimit: 1.5, // seconds stuck below that speed before a reset
     asphaltMaxSpeedScale: 0.85,
+    // Pit lane (T-601): on the lane side of a segment with `pit`, the wall limit is the lane's outer edge plus this
+    // margin (half-widths). A pit wall contact keeps pitWallSpeedKeep of the speed, at most once per pitWallCooldown s.
+    pitWallMargin: 0.15, pitWallSpeedKeep: 0.85, pitWallCooldown: 0.5,
     minSteerSpeedRatio: 0.5, minSteerSpeed: 1, // a slow car off the track can still turn back
     offRoadHold: 1.5, // seconds throttle stays ignored after a reset (not after rejoining)
     offLimit: 4, // seconds on grass before a reset behind the exit
@@ -153,7 +156,9 @@ export const CONFIG = {
       texTolPx: 3, crowdTolPx: 12, maxSplit: 32, minTexturePx: 6 }, // minTexturePx: faces smaller than this get a flat fill
     // heightM and widthM are world meters. sideOn sprites use lengthM along the road and depthM across it. hitWidth is in road half-widths, 0 means no hit box.
     sprites: {
-      'trackside/start-gantry': { heightM: 9, widthM: 25, hitWidth: 0 },
+      // T-601: sized so the legs stand on the pit wall line (valle pit.wall_offset 1.38 half-widths), clear of the
+      // track and the lane. legX: leg centre from the sprite centre, in sprite heights (start-gantry.svg: x 96 of height 74).
+      'trackside/start-gantry': { heightM: 7.45, widthM: 21.3, hitWidth: 0, legX: 96 / 74 },
       // stand: fascia height, roof gap above heightM, roof slab thickness, roof overhang past the fascia (m),
       // post spacing and width along the road (m), share of the rake (from the back) in the roof's shade,
       // the sponsor band as [u0, v0, u1, v1] fractions of grandstand.svg (viewBox 172 x 68), and the crowd
@@ -170,10 +175,11 @@ export const CONFIG = {
       // box: the board's bottom and top as fractions of heightM (hoarding.svg board spans y -28..-6 of 29).
       'trackside/hoarding': { heightM: 3, widthM: 12, hitWidth: 0, sideOn: true, lengthM: 12, depthM: 0.5,
         box: { bottom: 6 / 29, top: 28 / 29 } },
-      // Pit lane scenery (T-314), drawn by engine/sideOn.js with no sprite file. Visual only: no hit box.
-      // T-601 adds the pit wall hit and the drivable lane.
+      // Pit lane scenery (T-314), drawn by engine/sideOn.js with no sprite file. No sprite hit box: the pit wall hit
+      // comes from segment.pit.wallX in game/car.js (T-601).
       // wall: debris fence height above the wall, its top rail, and the coloured stripe at the wall top (m).
-      'trackside/pit-wall': { heightM: 1.1, widthM: 60, hitWidth: 0, sideOn: true, lengthM: 60, depthM: 0.4,
+      // T-601: 8 x 57.5 m covers the full-width lane (valle 3920 m to 450 m), where segment.pit.wallX blocks crossing.
+      'trackside/pit-wall': { heightM: 1.1, widthM: 57.5, hitWidth: 0, sideOn: true, lengthM: 57.5, depthM: 0.4,
         wall: { fenceM: 1.5, railM: 0.08, stripeM: 0.18 } },
       // garage: bay length along the road and the plain wall between doors, door height, frame width,
       // the team colour band [bottom, top] above the doors, and the roof edge (m). One bay per team, cycling.
@@ -218,6 +224,33 @@ export const CONFIG = {
   aero: {
     switchSeconds: 0.4, autoCloseBrake: 0.3,
     openAccelScale: 1.1, openMaxSpeedScale: 1.06, openCentrifugalScale: 1.35, openSteerScale: 0.85,
+  },
+  // Tyre wear (T-601), game/tyres.js. Always on in a race of minLaps or more; off in qualifying.
+  tyres: {
+    // grip 1 new, gripAtCliff at the cliff, minGrip at wear 1. Corner speed scales with grip, so these are steep on
+    // purpose: on 3 laps, worn tyres must cost about what a pit stop does (T-601 sim, see docs/ARCHITECTURE.md).
+    cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.63,
+    cliffShare: 0.6, // with no stop, reference driving reaches the cliff at this share of the race distance
+    minLaps: 2, // shorter races: wear off
+    lateralGain: 1, brakeGain: 0.5, // extra wear per meter for cornering load (share of the steer limit) and brake
+    spinSpeed: 30, spinM: 20, // wheelspin below spinSpeed m/s; a second of full spin wears like spinM meters
+    kerbScale: 1.5, offScale: 2, // wear per meter on kerbs and on any run-off
+    refLoad: 1.22, // mean load over a clean reference lap (measured), so the rate hits the cliff at cliffShare
+    tractionSpeed: 40, // m/s; below it, throttle traction falls toward grip (at a standstill, accel * grip)
+    warnShare: 0.85, // HUD: the meter turns warn at this share of cliffWear
+  },
+  // Pit stop (T-601), game/pit.js and the AI strategy in game/ai.js. Stops are optional: no rule requires one.
+  pit: {
+    limitKmh: 80, limiterDecel: 40, // lane speed limit between the limiter lines, and how fast it pulls a car down (m/s^2)
+    stopS: 2.5, aiStopSpreadS: 0.4, // seconds held at the box; AI stops vary by up to +-aiStopSpreadS (seeded)
+    // AI strategy, decided once per lap aiDecideM before pit.entry_m: stop if, at the reference wear rate, the car
+    // would run more than its cliffLaps past the tyre cliff before the finish, at least aiPitMinLapsLeft laps remain,
+    // and at least pitAt of the race is done. cliffLaps and pitAt are seeded per car from these ranges.
+    aiDecideM: 450, aiPitMinLapsLeft: 1, aiCliffLaps: [0.9, 1.5], aiPitAt: [0.2, 0.55], aiCliffLapsSkillGain: 2,
+    aiApproachM: 250, // meters before the entry where a pitting AI moves to the pit side of the track
+    aiLaneHug: 0.06, // half-widths inside the lane's inner edge the AI aims for after its stop, ready to rejoin
+    debugLaneM: 200, // ?pit=1 puts the player here in the lane
+    hud: { y: 20, h: 34, size: 18, padX: 16 }, // PIT LIMITER / PIT STOP label, top centre, canvas px
   },
   battery: {
     startCharge: 0.5, harvestPerSecond: 0.25, harvestRefSpeed: 60, drainPerSecond: 0.2, minToBoost: 0.02, lowWarn: 0.15,

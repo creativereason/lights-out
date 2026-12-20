@@ -341,12 +341,12 @@
     },
     {
       "sprite": "trackside/pit-wall",
-      "at_m": 3950,
+      "at_m": 3948.75,
       "side": "left",
       "offset": 1.38,
       "repeat": {
-        "every_m": 60,
-        "count": 10
+        "every_m": 57.5,
+        "count": 8
       }
     },
     {
@@ -1035,14 +1035,18 @@
   ],
   "pit": {
     "side": "left",
-    "entry_m": 3860,
-    "exit_m": 650,
+    "entry_m": 3780,
+    "exit_m": 510,
     "offset": 1.6,
     "width_m": 9,
-    "blend_m": 60,
+    "blend_m": [
+      140,
+      60
+    ],
+    "wall_offset": 1.38,
     "limiter_m": [
       3925,
-      585
+      440
     ]
   }
 }

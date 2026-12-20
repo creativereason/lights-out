@@ -55,6 +55,12 @@ export function drawTower(ctx, viewport, theme, rows, config = CONFIG.tower) {
     ctx.font = `700 ${config.fontSize}px ${h.fontFamily}`;
     ctx.fillStyle = r.isPlayer ? h.player : h.text;
     ctx.fillText(r.code, x + 44, cy);
+    if (r.pit) {
+      // T-601: PIT tag after the name while the car is in the lane.
+      ctx.font = `700 ${config.fontSize - 3}px ${h.fontFamily}`;
+      ctx.fillStyle = h.warn;
+      ctx.fillText('PIT', x + 86, cy);
+    }
     ctx.textAlign = 'right';
     ctx.font = `${config.fontSize - 1}px ${h.numberFamily}`;
     ctx.fillStyle = r.lapText ? h.accent : h.textDim;
@@ -77,7 +83,7 @@ export function drawLowerThird(ctx, viewport, theme, current, config = CONFIG.lo
   ctx.fill();
   ctx.strokeStyle = h.panelEdge;
   ctx.stroke();
-  const kindColor = { 'fastest-lap': h.accent, 'personal-best': h.boost, overtake: h.accent, penalty: h.danger, 'final-lap': h.warn }[current.event.kind] ?? h.accent;
+  const kindColor = { 'fastest-lap': h.accent, 'personal-best': h.boost, overtake: h.accent, penalty: h.danger, 'final-lap': h.warn, pit: h.warn }[current.event.kind] ?? h.accent;
   ctx.fillStyle = kindColor;
   ctx.fillRect(x, y + 6, 4, height - 12);
   ctx.textBaseline = 'alphabetic';

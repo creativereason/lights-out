@@ -14,6 +14,8 @@ import { createBackdrop } from './engine/backdrop.js';
 import { createPlayerCar, spriteForSteer, combineMods } from './game/car.js';
 import { createAero } from './game/aero.js';
 import { createBattery } from './game/battery.js';
+import { createTyres } from './game/tyres.js';
+import { createPitLane } from './game/pit.js';
 import { drawHud } from './hud/hud.js';
 import { formatTime } from './hud/format.js';
 import { deriveEvents } from './hud/events.js';
@@ -66,16 +68,21 @@ const playerTeam = teams.teams.find((t) => t.drivers.includes('You')) ?? teams.t
 //   ?stage=grid|flag|cut|parc|results jumps to that stage with the player on autopilot.
 //   ?noghost=1 hides the best-lap ghost in qualifying (T-603).
 //   ?aero=1 holds the aero toggle on, ?boost=1 holds boost and throttle down (for screenshots).
+//   ?wear=0..1 sets the player's race tyre wear at the start (T-601).
+//   ?pit=1 starts the race (after lights out) with the player in the pit lane under the limiter, past the boxes; ?pit=box stopped at
+//   its box; ?pit=exit just past the exit limiter line, after a stop (T-601). Implies ?skipq=1&go=1.
 const params = new URLSearchParams(window.location.search);
 const dbgStage = params.get('stage');
 const debugAuto = params.has('ff') || params.get('auto') === '1' || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
-const dbgRace = params.get('skipq') === '1' || params.has('ff') || params.get('go') === '1' || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
+const dbgPit = params.get('pit');
+const dbgRace = params.get('skipq') === '1' || params.has('ff') || params.get('go') === '1' || dbgPit != null || ['flag', 'cut', 'parc', 'results'].includes(dbgStage);
 const dbgNoGhost = params.get('noghost') === '1';
 const dbgAero = params.get('aero') === '1';
 const dbgBoost = params.get('boost') === '1';
+const dbgWear = params.has('wear') ? parseFloat(params.get('wear')) : null;
 
 // Any debug parameter bypasses the title screen. ?title=1 forces it.
-const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze'];
+const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze', 'wear', 'pit'];
 const bypassTitle = DEBUG_KEYS.some((k) => params.has(k)) && params.get('title') !== '1';
 const initialScreen = !bypassTitle ? 'title' : dbgStage === 'grid' ? 'grid' : dbgRace ? 'race' : 'quali';
 const screens = createScreens(initialScreen);
@@ -146,6 +153,7 @@ let ghostRecorder = null;
 let ghostLap = null; // stored best qualifying lap on this track (T-603)
 let ghostPose = null; // ghost state this frame, or null
 let finish = createFinish();
+let pitLane = null; // pit limiter and stops for the race (T-601); null in qualifying
 let lowerThirds = createLowerThirds();
 let prevRace = null;
 let resultsRows = null;
@@ -193,6 +201,8 @@ function beginQuali() {
   resetSession();
   touchHintT = 0;
   car = makeCar();
+  car.tyres = createTyres(); // qualifying: fresh tyres, wear off (T-601)
+  pitLane = null;
   aiCars = [];
   allCars = [car];
   race = null;
@@ -247,6 +257,11 @@ function buildRace(slots) {
     }
   });
   allCars = [car, ...aiCars];
+  // Tyres (T-601): every car starts the race on fresh tyres; the wear rate comes from the lap count.
+  for (const c of allCars) c.tyres = createTyres({ laps: settings.laps, lapLength });
+  if (dbgWear != null) car.tyres.setWear(dbgWear);
+  pitLane = createPitLane(valle, segments, teams.teams);
+  for (const c of allCars) pitLane.attach(c);
   race = createRace(entries, lapLength, { ...CONFIG.race, laps: settings.laps });
   start = createStart();
   startSound.update(start.state()); // re-arms the cues
@@ -314,16 +329,22 @@ function raceIsOver() {
 function driveCars(dt, live, go) {
   const segment = findSegment(segments, car.z);
   aero.update(dt, { want: live.aero, inZone: segment.aeroZone, brake: live.brake });
-  const me = race?.state().cars.find((c) => c.isPlayer);
+  const rs = race?.state();
+  const me = rs?.cars.find((c) => c.isPlayer);
   battery.update(dt, { brake: live.brake, throttle: car.isAi ? (go ? 1 : 0) : live.throttle, speed: car.speed, boost: live.boost, gapAhead: me?.gapAhead ?? null });
+  // AI pit strategy reads race distance and laps (T-601).
+  const raceCtx = rs ? { laps: rs.laps, distance: (id) => rs.cars.find((c) => c.id === id)?.distance ?? null } : null;
+  const aiCtx = { pace, cars: allCars, race: raceCtx };
   if (car.isAi) {
-    if (go) car.update(dt, segments, { pace, cars: allCars });
+    if (go) car.update(dt, segments, aiCtx);
   } else {
     car.update(dt, live, segment, combineMods(aero.modifiers(), battery.modifiers()));
   }
-  if (go) for (const ai of aiCars) ai.update(dt, segments, { pace, cars: allCars });
+  if (go) for (const ai of aiCars) ai.update(dt, segments, aiCtx);
   impactSound.play(resolveCollisions(allCars.filter((c) => !parked.has(c.id)), segments, dt));
+  if (car.wallHit) impactSound.play([{ type: 'prop', car, spun: false }]); // pit wall contact (T-601), player only
   for (const c of allCars) c.z = wrapLap(c.z);
+  pitLane?.update(allCars, dt); // limiter, box stop, fresh tyres (T-601)
   backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
   syncCamera();
 }
@@ -371,7 +392,7 @@ function stepRace(dt, ctrl) {
   driveCars(dt, live, go);
 
   const positions = {};
-  for (const c of allCars) positions[c.id] = { z: c.z, speed: c.speed };
+  for (const c of allCars) positions[c.id] = { z: c.z, speed: c.speed, inPit: c.inPit, pitStops: c.pit?.stops ?? 0 };
   race.update(dt, positions);
   const rs = race.state();
   for (const ev of deriveEvents(prevRace, rs, car.id)) lowerThirds.push(ev);
@@ -650,6 +671,14 @@ function drawQualiBanner() {
   ctx.restore();
 }
 
+// T-601: 'PIT LIMITER' in the lane between the lines, the hold countdown while stopped at the box.
+function pitLabel() {
+  const p = car.pit;
+  if (!p || screenName() !== 'race') return null;
+  if (p.phase === 'stopped') return `PIT STOP ${p.hold.toFixed(1)}`;
+  return p.limiter ? 'PIT LIMITER' : null;
+}
+
 function drawBroadcastHud() {
   const rs = race ? race.state() : null;
   const me = rs?.cars.find((c) => c.isPlayer);
@@ -661,6 +690,8 @@ function drawBroadcastHud() {
     start: start.state(),
     aero: playerAero().state(),
     battery: playerBattery().state(),
+    tyres: car.tyres ? car.tyres.state() : null,
+    pitLabel: pitLabel(),
     device: input.state.device ?? 'keyboard',
     lowerThird: racing ? lowerThirds.current() : null,
     speed: car.speed * 3.6,
@@ -929,6 +960,32 @@ function renderFrame() {
   drawOverlay();
 }
 
+// ?pit= (T-601): put the player in the pit lane for screenshots and checks.
+function placeInPit(mode, stepS, none) {
+  const p = valle.pit;
+  const side = p.side === 'left' ? -1 : 1;
+  const inner = p.offset;
+  const outer = inner + p.width_m / CONFIG.road.roadHalfWidth;
+  car.speed = pitLane.limit;
+  if (mode === 'exit') {
+    car.z = wrapLap(p.limiter_m[1] - 10);
+    car.x = side * (inner + CONFIG.pit.aiLaneHug);
+    car.pit.phase = 'served';
+    car.pit.stops = 1;
+  } else if (mode === 'box') {
+    car.z = wrapLap(car.pit.boxZ - 0.2);
+    car.x = side * (inner + outer) / 2;
+    for (let i = 0; i < 5 && car.pit.phase !== 'stopped'; i++) tick(stepS, none, false);
+  } else {
+    car.z = wrapLap(CONFIG.pit.debugLaneM); // past every box, under the limiter
+    car.x = side * (inner + outer) / 2;
+    car.pit.phase = 'served';
+    car.pit.stops = 1;
+  }
+  car.pit.prevZ = car.z;
+  syncCamera();
+}
+
 function applyDebug() {
   if (screenName() === 'title') {
     car = makeCar();
@@ -960,9 +1017,10 @@ function applyDebug() {
     car.z = wrapLap(parseFloat(params.get('z')));
     syncCamera();
   }
-  if (params.get('go') === '1') {
+  if (params.get('go') === '1' || dbgPit != null) {
     for (let i = 0; i < 2000 && start.state().phase !== 'go'; i++) tick(stepS, none, false);
   }
+  if (dbgPit != null && pitLane) placeInPit(dbgPit, stepS, none);
   if (['flag', 'cut', 'parc', 'results'].includes(dbgStage)) {
     // Run the race on autopilot until the player finishes, then land in the requested finish phase.
     const maxSteps = Math.round(w.debugMaxRaceS / stepS);

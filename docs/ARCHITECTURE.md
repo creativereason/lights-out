@@ -19,10 +19,12 @@ src/
   game/race.js         sessions, laps, positions, timing (M3)
   game/aero.js         active aero state and physics modifiers (M4)
   game/battery.js      harvest, boost, overtake boost (M4)
+  game/tyres.js        tyre wear and grip (T-601)
+  game/pit.js          pit lane: limiter, team boxes, the stop (T-601)
   game/session.js      qualifying and the grid it sets (M5)
   game/finish.js       finish sequence timing (M5)
   input/gamepad.js     Gamepad API reader, merged by input.js (M2)
-  hud/meters.js        aero and battery meters (M4)
+  hud/meters.js        aero, battery and tyre meters (M4, T-601)
   hud/tower.js, lights.js, lowerthirds.js, events.js, format.js   broadcast HUD (M5)
   hud/hud.js           one drawHud facade over the hud modules (M5)
   ui/screens.js        screen state machine and menu model (M7)
@@ -130,14 +132,17 @@ export function createBackdrop(layers, parallax) // layers: { far, mid, near } s
 
 ```js
 export function createPlayerCar(config = CONFIG.car) // returns Car
-// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, update(dt, inputState, segment) }
+// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, wallHit, wallCooldown, update(dt, inputState, segment) }
 
 export function surfaceAt(x, segment, config = CONFIG.car) // 'track' | 'kerb' | 'grass' | 'gravel' | 'asphalt'
-export function updateOffTrack(car, dt, exitZ, config = CONFIG.car, surface) // true if the car was reset
+export function pitOnSide(x, segment) // segment.pit if the lane is on x's side, else null (T-601)
+export function wallLimit(x, segment, config = CONFIG.car) // half-widths; past it the car resets (T-601)
+export function pitWallClamp(car, prevX, segment, config = CONFIG.car) // true on a pit wall contact (T-601)
+export function updateOffTrack(car, dt, exitZ, config = CONFIG.car, surface, segment) // true if the car was reset
 export function countsAsLap(prevZ, nextZ, lapLength) // false when z moved backward
 ```
 
-Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). The surface comes from `x` in road half-widths (T-315): `abs(x) <= 1` is `track`; up to `kerbEdge` is `kerb`; up to `wallEdge` is the segment's run-off for that side (`segment.runoff.left|right`, default `grass`); past `wallEdge` the car resets at once. `car.surface` holds the current surface for later sound and dust.
+Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` scaled by speed, and segment curve pushes `x` outward (`centrifugal`). The surface comes from `x` in road half-widths (T-315): `abs(x) <= 1` is `track`; up to `kerbEdge` is `kerb`; up to `wallEdge` is the segment's run-off for that side (`segment.runoff.left|right`, default `grass`); past the wall limit the car resets at once, on every surface. The wall limit (`wallLimit(x, segment)`, T-601) is `wallEdge`, except on the pit lane side of a segment with `pit`, where it is `max(wallEdge, max(pit.outer, pit.outerEnd) + pitWallMargin)`. **Pit wall (T-601):** where `segment.pit.wallX` is set, `pitWallClamp` keeps the car centre `collisions.carWidth / 2` clear of the wall line on the side it came from, in both directions. On contact the car keeps `pitWallSpeedKeep` of its speed (at most once per `pitWallCooldown` s) and `car.wallHit` is true for that step (main.js plays the T-309 prop knock for the player). Entry and exit are only through the blends, which have no `wallX`. `car.surface` holds the current surface for later sound and dust.
 
 - **kerb** and **asphalt** run-off: normal controls, no timer. Kerb adds `kerbDrag` and caps throttle at `kerbMaxSpeedScale` of top speed; asphalt caps at `asphaltMaxSpeedScale`. A car already faster than the cap is not snapped down.
 - **grass** (escapable): throttle gives `grassAccel` up to `grassMaxSpeed`; above that speed falls at `grassOverDecel`; coasting drops `grassDecel`; brake is half strength. `offTime` runs and the car resets after `offLimit`.
@@ -238,7 +243,7 @@ Stands and hoardings (`sideOn: true` in `CONFIG.props.sprites`) are drawn as fla
 - Textures: each sample interval is split in 1/depth until perspective error is under `texTolPx` (`crowdTolPx` for the crowd); each sub-strip is two triangles filled with the image as a pattern under the triangle's exact affine map.
 - A stand on the inside of a bend can turn its back to the camera. Then it is drawn interval by interval, far to near, flat shaded, showing the back wall where it faces the camera.
 - Crest clipping: when a sample's `clipY` is above its ground line, everything is clipped to a stepped line through the samples' `clipY`.
-- Pit wall (`wall` block) and garages (`garage` block, T-314): flat boxes with no sprite file. The wall has a top stripe and a see-through debris fence; the garage face has one door bay per `bayM`, framed in team colours (`garageBays`, tested). No hit boxes until T-601.
+- Pit wall (`wall` block) and garages (`garage` block, T-314): flat boxes with no sprite file. The wall has a top stripe and a see-through debris fence; the garage face has one door bay per `bayM`, framed in team colours (`garageBays`, tested). No sprite hit boxes: the pit wall hit comes from `segment.pit.wallX` in `game/car.js` (T-601). The start gantry (`trackside/start-gantry`, T-601) is sized so its legs stand on the pit wall line (`legX` is the leg centre in sprite heights).
 - Colours: `BROADCAST.trackside`. `sideOnStrips` in `game/props.js` is no longer used by the renderer; it stays for its tests.
 
 ## game/ai.js (T-302)
@@ -270,6 +275,8 @@ Each step: find the segment, read `pace.line` for the target x, steer with `stee
 
 Aero: the AI asks to open whenever the segment is an aero zone and it is not braking; the shared auto-close on brake applies. Battery: harvest under braking as the player does. Boost while on throttle when either the car ahead (nearest by z, any lane) is within `battery.overtakeGapS` (gap = dz / max(speed, gapMinSpeed)) and no corner cap is within `boostAttackM`, or charge is at least `boostCharge` and no corner cap is within `boostStraightM`, or (with `ai.defendBoost`, T-317) the nearest car behind is within `battery.overtakeGapS` and no corner cap is within `boostAttackM`. The gap is passed to the battery, so the overtake bonus applies.
 
+**Pit strategy (T-601).** `buildPaceMap` also returns `pit` (track.pit) and `lap`. With `car.pit` attached and `ctx.race = { laps, distance(id) }`, the AI decides once per lap, when it passes `aiDecideM` before `pit.entry_m`: `wantsPit({ distance, laps, lap, wear, rate }, pitPlan(id, skill))` stops when, at the reference wear rate (`tyres.rate * tyres.refLoad` per meter), the car would run more than `plan.cliffLaps` laps past the cliff before the finish, at least `aiPitMinLapsLeft` laps remain, and `plan.pitAt` of the race is done. `pitPlan` seeds `cliffLaps` from `aiCliffLaps` (plus `aiCliffLapsSkillGain * (skill - 1)`) and `pitAt` from `aiPitAt` per car id. On Valle this gives: 2 laps, nobody stops; 3 laps, about half the field; 5 laps, everyone, on different laps. A pitting car moves to `±0.85` on the pit side `aiApproachM` before the entry, then targets the lane centre and brakes (its normal braking plan) to the limit at the entry limiter line; in the lane it holds the limit. After its stop it hugs the lane's inner edge (`aiLaneHug`) until the wall ends, then rejoins its line. If it reaches the wall still on the track side, it gives up the stop for that lap. Cars in the lane and cars on the track ignore each other for overtaking.
+
 Overtaking: if a car ahead is closer than `overtakeGapM` in z and within `carWidth * 2` in x, shift the target x by `overtakeShift` toward the side with more room, at no more than `shiftRate` half-widths per second, and return to the line when clear. Clamp the target x to `[-0.85, 0.85]` so the AI stays on the road.
 
 ## game/race.js (T-305)
@@ -282,17 +289,17 @@ export function createRace(entries, lapLength, config = CONFIG.race) // returns 
 // entries: [{ id, name, team, isPlayer }]
 // Race: {
 //   start()                      lights out: the clock runs
-//   update(dt, positions)        positions: { [id]: { z, speed } }, once per fixed step
+//   update(dt, positions)        positions: { [id]: { z, speed, inPit?, pitStops? } }, once per fixed step
 //   addPenalty(id, seconds)
 //   state()                      { phase: 'grid' | 'racing' | 'over', time, laps, cars: RaceCar[] }  cars sorted by position
 //   results()                    ResultRow[], classified order
 // }
 // RaceCar: { id, name, team, isPlayer, position, distance, lap, lapTime, lastLap, bestLap,
-//            gapAhead, gapLeader, finished, finishTime, penalty }
-// ResultRow: { position, id, name, team, isPlayer, laps, totalTime, bestLap, penalty, finished }
+//            gapAhead, gapLeader, finished, finishTime, penalty, pitStops, inPit }
+// ResultRow: { position, id, name, team, isPlayer, laps, totalTime, bestLap, penalty, finished, pitStops }
 ```
 
-`distance` is continuous meters. It starts at `z - lapLength` for grid cars (they sit behind the line) and accumulates the wrapped step delta of `z`, so a lap wrap adds forward distance and a reset adds backward distance. `lap` is `clamp(floor(distance / lapLength) + 1, 1, laps)`. A lap time is recorded each time `distance` crosses a multiple of `lapLength` going forward past its previous maximum. A reset that moves a car back and forward again does not record a second time for the same line. `gapAhead` and `gapLeader` are seconds: distance to the car ahead (or leader) divided by `max(speed, intervalMinSpeed)`, `null` for the leader. A car finishes when `distance >= laps * lapLength`. `finishTime` is interpolated inside the step. `phase` becomes `'over'` when the player finishes. `results()` ranks finished cars by `finishTime + penalty`, then unfinished cars by distance. Pure: no DOM, no `performance.now`.
+`distance` is continuous meters. It starts at `z - lapLength` for grid cars (they sit behind the line) and accumulates the wrapped step delta of `z`, so a lap wrap adds forward distance and a reset adds backward distance. `lap` is `clamp(floor(distance / lapLength) + 1, 1, laps)`. A lap time is recorded each time `distance` crosses a multiple of `lapLength` going forward past its previous maximum. A reset that moves a car back and forward again does not record a second time for the same line. `gapAhead` and `gapLeader` are seconds: distance to the car ahead (or leader) divided by `max(speed, intervalMinSpeed)`, `null` for the leader. A car finishes when `distance >= laps * lapLength`. `finishTime` is interpolated inside the step. `phase` becomes `'over'` when the player finishes. `results()` ranks finished cars by `finishTime + penalty`, then unfinished cars by distance. `pitStops` and `inPit` (T-601) are copied from `positions` when given (default 0 and false); the lane runs beside the straight, so timing needs no pit case. Pure: no DOM, no `performance.now`.
 
 ## game/collisions.js (T-303)
 
@@ -307,7 +314,30 @@ All cars share one list. A car box is `carLength` meters along `z` and `carWidth
 
 Props: for each car, check `segment.sprites` of the segment under it and the next one. A sprite with `hitWidth > 0` hits when `|car.x - offset| < hitWidth / 2 + carWidth / 2`. A hit multiplies speed by `propSlowFactor`. Above `propSpinSpeed` it also spins. The car stores `car.lastProp` and `car.propCooldown` (seconds) so one prop hits once per `propHitCooldown`.
 
+Pit lane (T-601): two cars never touch when either has `car.inPit`, or when the segment under the first has `pit.wallX` and they are on opposite sides of the wall line. Cars in the lane ghost, so a car held at its box never blocks the lane.
+
 `startSpin` sets `car.spin = spinHold`, `car.speed *= spinSpeedFactor`, and `car.hold = max(car.hold, spinHold)`. The existing hold rule in `car.js` keeps the car stopped and ignoring throttle. `resolveCollisions` counts `car.spin` down by `dt` each step. Off-road slowdown and reset stay in `updateOffTrack`; collisions never reimplement them. Spin has no new physics in `car.js`.
+
+## game/pit.js (T-601)
+
+```js
+export function createPitLane(track, segments, teams, config = CONFIG.pit) // returns PitLane, one per race
+// PitLane: { boxes: Map<teamId, z>, limit: m/s, attach(car), update(cars, dt) }
+// car.pit: { phase: 'out' | 'stopped' | 'served', inLane, limiter, stops, hold, stopS, boxZ, prevZ, x }; car.inPit: boolean
+export function pitBoxes(track, teams, config = CONFIG.props) // Map teamId -> box z
+export function inPitLane(x, segment)    // past segment.pit.wallX where walled, past pit.inner in the blends
+export function inLimiterZone(z, track)  // between track.pit.limiter_m[0] and [1], wrapping the lap
+export function toLimiterLine(z, track)  // meters forward to the entry limiter line
+export function seededRandom(seed), hashSeed(text) // deterministic spreads for the AI
+```
+
+A stop is optional: no rule requires one. Boxes: each team's box is the centre of the first garage bay framed in its colour (the first `trackside/garage` prop, split by the T-314 `garageBays`; bay `j` is team `j` of `data/teams.json`). On Valle the boxes sit at 0, 10, ..., 50 m, all inside the walled, limited lane.
+
+`main.js` creates the `PitLane` in `buildRace`, attaches every car, and calls `update(allCars, dt)` once per step after the cars moved, collisions ran and `z` was wrapped. Per car: `inLane` from `inPitLane`; `limiter` is `inLane && inLimiterZone`; while it is on, speed above `limitKmh` falls at `limiterDecel` to the limit (player and AI, any throttle). A car in the lane in phase `out` whose step crosses its `boxZ` stops: `z = boxZ`, speed 0, held for `stopS` (AI: `stopS ± aiStopSpreadS`, seeded by car id and stop count). Then `car.tyres.fit()`, `stops += 1`, phase `served`, and the car drives out under the limiter. `served` resets to `out` once the car leaves the pit range, so there is one stop per pass. The stop is automatic: no extra controls on keyboard, pad or touch. Qualifying has no `PitLane` (no limiter, no stop).
+
+The measured cost of a stop on Valle (skill-1 reference, no wear, stop on lap 1 of 2) is 19.7 s against staying out.
+
+HUD: `drawHud` takes `pitLabel` (`'PIT LIMITER'`, or `'PIT STOP 1.7'` while held), drawn as a panel at the top centre (`CONFIG.pit.hud`). The tower shows a `PIT` tag next to a car with `inPit` (`TowerRow.pit`). `deriveEvents` adds a `pit` lower third when the player or the leader turns into the lane (`inPit` false to true), id `pit:${carId}:${stopNumber}`.
 
 ## Track data
 
@@ -321,13 +351,13 @@ An optional track-level `runoff` list sets the surface beside the road (T-315), 
 
 `surface` is `grass`, `gravel` or `asphalt`; `buildSegments` maps any other name to grass. The range runs from `before_m` before the section start to `after_m` past its end and may wrap the start line. `buildSegments` sets `segment.runoff = { left, right }` on every segment (default `'grass'`). The outside of a left (`curve < 0`) corner is `'right'`. `renderRoad` paints non-grass run-off from the road edge out to `CONFIG.road.runoffDrawWidth` (2.5, same as `CONFIG.car.wallEdge`), using theme keys `gravel` and `runoff` ({ light, dark }).
 
-An optional track-level `pit` object adds a pit lane beside the road (T-314, visual only until T-601):
+An optional track-level `pit` object adds a pit lane beside the road (T-314; drivable since T-601):
 
 ```json
-"pit": { "side": "left", "entry_m": 3860, "exit_m": 650, "offset": 1.6, "width_m": 9, "blend_m": 60, "limiter_m": [3925, 585] }
+"pit": { "side": "left", "entry_m": 3780, "exit_m": 510, "offset": 1.6, "width_m": 9, "blend_m": [140, 60], "wall_offset": 1.38, "limiter_m": [3925, 440] }
 ```
 
-`offset` is the lane's inner edge in road half-widths from the centre line, `width_m` its width, `blend_m` the length over which the outer edge grows from the inner edge at the entry and shrinks back at the exit (smoothstep). The range runs from `entry_m` to `exit_m` and may wrap the start line. `buildSegments` sets `segment.pit = { side, inner, outer, outerEnd }` (half-widths; `outer` at the segment start, `outerEnd` at its end) on every segment whose midpoint is in range, plus `limitAt` (meters into the segment) where a `limiter_m` line falls. Other segments have no `pit` field. Where the lane is full width, `segment.runoff[side]` is `'asphalt'`. `renderRoad` paints the lane after the run-off band and before the kerb: asphalt (`pitLane`), a white edge line on each side (`pitLine`, `CONFIG.road.pitLineRatio`) and the speed-limit lines (`CONFIG.road.pitLimiterM` long). The pit wall and garages are `sideOn` props in `track.props` (`trackside/pit-wall`, `trackside/garage`), drawn by `engine/sideOn.js`; garage door frames cycle through the colours in `data/teams.json`.
+`offset` is the lane's inner edge in road half-widths from the centre line, `width_m` its width, `blend_m` the length over which the outer edge grows from the inner edge at the entry and shrinks back at the exit (smoothstep); one number for both, or `[entry, exit]` (T-601: Valle's entry blend is 140 m so a car can cross from the racing line into the lane before the wall starts). The range runs from `entry_m` to `exit_m` and may wrap the start line. `buildSegments` sets `segment.pit = { side, inner, outer, outerEnd }` (half-widths; `outer` at the segment start, `outerEnd` at its end) on every segment whose midpoint is in range, plus `limitAt` (meters into the segment) where a `limiter_m` line falls. Other segments have no `pit` field. Over the whole range (blends included, T-601), `segment.runoff[side]` is `'asphalt'`, so the entry and exit roads drive as asphalt. Where the lane is full width, `segment.pit.wallX` is `wall_offset` (half-widths): the pit wall line (T-601). On Valle the lane ends (exit blend done) at 510 m, before the T1 150 m board at 518 m; the full-width lane and the wall run 3920 m to 450 m; the limiter lines sit at 3925 m and 440 m. On the lane side of a `pit` segment the run-off band is drawn out to the wall limit (`pit.outer + CONFIG.car.pitWallMargin`, at least `runoffDrawWidth`). `renderRoad` paints the lane after the run-off band and before the kerb: asphalt (`pitLane`), a white edge line on each side (`pitLine`, `CONFIG.road.pitLineRatio`) and the speed-limit lines (`CONFIG.road.pitLimiterM` long). The pit wall and garages are `sideOn` props in `track.props` (`trackside/pit-wall`, `trackside/garage`), drawn by `engine/sideOn.js`; garage door frames cycle through the colours in `data/teams.json`.
 
 ## v1 contracts (M4, M5, M7)
 
@@ -336,7 +366,7 @@ These contracts cover everything left for v1. Config blocks and theme keys for a
 ### Who edits what
 
 - `src/main.js`: only integration tasks, one at a time, in this order: T-306, T-404, T-506, T-701. T-702 may make small edits last. After v1: T-311 (one line, reaction format), then T-205, then T-206. No other task touches `main.js`. A module task that needs a hook there writes it under Notes.
-- `src/game/car.js`: T-401, then T-315 (surfaces).
+- `src/game/car.js`: T-401, then T-315 (surfaces), then T-601 (pit wall, wall limit, tyre grip).
 - `src/input/input.js`: T-201, then T-204 (touch merge).
 - `src/theme/broadcast.js`: keys are pre-added; T-505 changes values and swaps hard-coded colors for theme keys in the hud and ui modules.
 - Every other new file has one owning task, named in its section.
@@ -361,6 +391,29 @@ export function spriteForSteer(steer, aeroOpen = false, config = CONFIG.car)
 ```
 
 AI cars never pass `mods`. They stay closed and boost-free in v1.
+
+### game/tyres.js (T-601)
+
+```js
+export function createTyres(config = {}) // returns Tyres. config: CONFIG.tyres overrides plus { laps, lapLength } or { rate }, and optional { wear }
+// Tyres: {
+//   rate                                         wear per meter of reference driving; 0 = wear off
+//   update(dt, { speed, lateral, brake, throttle, surface })   once per fixed step (car.js calls it)
+//   state()                                      { wear: 0..1, grip, cliff }   cliff: wear >= warnShare * cliffWear
+//   fit()                                        fresh tyres: wear 0, grip 1
+//   setWear(w)                                   debug and tests
+// }
+export function wearRate(laps, lapLength, config) // cliffWear / (cliffShare * laps * lapLength * refLoad); 0 below minLaps
+export function gripAt(wear, config)              // 1 -> gripAtCliff (linear) at cliffWear -> minGrip at 1 (fast fall, 1 - (1 - t)^2)
+export function wearStep(dt, input, config)        // speed * dt * load + spinM * spin * dt
+export function surfaceScale(surface, config)      // kerbScale on kerbs, offScale on any run-off, else 1
+```
+
+Pure, no DOM. `load = (1 + lateralGain * |lateral| + brakeGain * brake) * surfaceScale(surface)`; `lateral` is the share of the steer limit the corner uses (`curve * centrifugal * centrifugalScale * speedRatio^2 / (steerRate * steerScale)`), `spin = throttle * max(0, 1 - speed / spinSpeed)`. `refLoad` is the mean load of a clean skill-1 lap of Valle (measured 1.22), so with no stop a reference driver reaches the cliff at `cliffShare` of the race distance at any lap count from 2 to 5. Races shorter than `minLaps` (2) and qualifying have no wear. Wear is always on in a race: there is no setting for it.
+
+Every car (player and AI) holds `car.tyres` (main.js sets it per session; `createPlayerCar` starts with `null`, meaning grip 1 and no wear). `car.update` reads `grip` and applies it: the curve push is divided by `grip` (corner speed at the slide limit scales with grip), brake decel is multiplied by `grip`, and throttle accel by `traction = grip + (1 - grip) * min(1, speed / tractionSpeed)`. Top speed is unchanged. The AI multiplies its corner caps and its planned brake share by its grip (quantized to 0.005) and divides its centrifugal feed-forward by it.
+
+Grip is steep on purpose. Corner speed is linear in grip here, and a stop costs about 19.7 s; for worn tyres to cost about what a stop does on 3 laps, dead tyres must lose about 20 s a lap (T-601 sim, good-driver reference: grip 0.88 costs 5.3 s a lap; wear 0.5 / 0.8 / 1 cost 1.4 / 11.5 / 22.4 s). Result on 3 laps: no stop 214.7 s, best one stop 215.6 s. 2 laps: no stop wins by 6.4 s. 5 laps: one stop wins by 12 s.
 
 ### game/aero.js (T-401)
 
@@ -393,11 +446,14 @@ export function createBattery(config = CONFIG.battery) // returns Battery
 ### hud/meters.js (T-403)
 
 ```js
-export function meterLayout(viewport, config = CONFIG.meters) // { aero: Rect, battery: Rect }, Rect = { x, y, w, h }
+export function meterLayout(viewport, config = CONFIG.meters, device) // { aero, battery, tyres }: Rect = { x, y, w, h }
 export function batteryColor(state, theme, nowS) // string; accent normally, warn when low (flashes at flashHz), boost color while boosting
-export function drawMeters(ctx, viewport, theme, data, nowS = 0) // draws both meters
-// data: { aero: Aero.state(), battery: Battery.state(), device: 'keyboard' | 'pad' }
+export function tyreColor(state, theme, config = CONFIG.tyres) // accent; warn from warnShare * cliffWear; danger from cliffWear (T-601)
+export function drawMeters(ctx, viewport, theme, data, nowS = 0) // draws the meters
+// data: { aero: Aero.state(), battery: Battery.state(), tyres?: Tyres.state(), device: 'keyboard' | 'pad' | 'touch' }
 ```
+
+Tyre meter (T-601): `TYRES` label, `WEAR n%` on the right, and a bar showing the life left (`1 - wear`) in `tyreColor`. On keyboard and pad it sits `gap` above the aero meter; on touch (`hudTouch`) `gap` below the battery, clear of the touch zones.
 
 Layout and `batteryColor` are pure and tested. The aero meter is a labelled pill: `OPEN` (accent), `CLOSED` (neutral) or `ARMED` (outline), with a thin bar for `amount`. The battery meter is a horizontal bar with a `BOOST` or `OVERTAKE` tag while active. Colors come from `theme.hud`.
 
@@ -421,11 +477,11 @@ export function formatTime(seconds)                // '1:14.382', or '--:--.---'
 export function formatGap(seconds)                 // '+1.482', '' for null
 export function shortName(name, chars = CONFIG.tower.nameChars) // 'KOV'
 export function towerRows(raceState, playerId, config = CONFIG.tower) // TowerRow[]
-// TowerRow: { position, id, code, team, color, isPlayer, gap, lapText }  gap is gapLeader for the leader row blank, else gapAhead
+// TowerRow: { position, id, code, team, color, isPlayer, gap, lapText, pit }   pit: car in the pit lane (T-601)  gap is gapLeader for the leader row blank, else gapAhead
 
 // hud/events.js (pure)
 export function deriveEvents(prev, next, playerId) // LowerThirdEvent[]; prev may be null
-// LowerThirdEvent: { kind: 'fastest-lap' | 'personal-best' | 'overtake' | 'penalty' | 'final-lap', title, subtitle, id }
+// LowerThirdEvent: { kind: 'fastest-lap' | 'personal-best' | 'overtake' | 'penalty' | 'final-lap' | 'pit', title, subtitle, id }
 
 // hud/lowerthirds.js (pure queue)
 export function createLowerThirds(config = CONFIG.lowerThirds) // returns LowerThirds
@@ -444,7 +500,7 @@ export function drawLights(ctx, viewport, theme, startState, config = CONFIG.lig
 
 ```js
 export function drawHud(ctx, viewport, theme, hud, nowS) // draws tower, meters, lights, lower third and the lap and speed readout
-// hud: { race: Race.state(), playerId, start: Start.state(), aero, battery, device, lowerThird, speed, lapTime, showTower }
+// hud: { race: Race.state(), playerId, start: Start.state(), aero, battery, tyres?, pitLabel?, device, lowerThird, speed, lapTime, showTower }
 ```
 
 This file only composes the modules above. T-506 writes it. Until then `main.js` imports `meters.js`, `tower.js` and `lights.js` directly.
@@ -612,6 +668,17 @@ battery: {
   overtakeGapS: 1, overtakeAccelScale: 1.8, overtakeMaxSpeedScale: 1.08,
 },
 meters: { pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 12 },
+tyres: { // T-601, see game/tyres.js
+  cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.63, cliffShare: 0.6, minLaps: 2,
+  lateralGain: 1, brakeGain: 0.5, spinSpeed: 30, spinM: 20, kerbScale: 1.5, offScale: 2,
+  refLoad: 1.22, tractionSpeed: 40, warnShare: 0.85,
+},
+pit: { // T-601, see game/pit.js and the AI pit strategy
+  limitKmh: 80, limiterDecel: 40, stopS: 2.5, aiStopSpreadS: 0.4,
+  aiDecideM: 450, aiPitMinLapsLeft: 1, aiCliffLaps: [0.9, 1.5], aiPitAt: [0.2, 0.55], aiCliffLapsSkillGain: 2,
+  aiApproachM: 250, aiLaneHug: 0.06, debugLaneM: 200, hud: { y: 20, h: 34, size: 18, padX: 16 },
+},
+// car (T-601): pitWallMargin: 0.15, pitWallSpeedKeep: 0.85, pitWallCooldown: 0.5
 tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
 lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
 lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },

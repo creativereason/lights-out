@@ -15,7 +15,26 @@ export function readoutRect(viewport, hasLap, device = 'keyboard', cfg = CONFIG.
   return { x: viewport.width - right - cfg.panelWidth, y: cfg.pad, w: cfg.panelWidth, h };
 }
 
-// hud: { race, playerId, start, aero, battery, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
+// T-601: pit limiter / stop label, a panel at the top centre.
+function drawPitLabel(ctx, viewport, theme, text) {
+  const c = CONFIG.pit.hud;
+  const h = theme.hud;
+  ctx.save();
+  ctx.font = `700 ${c.size}px ${h.fontFamily}`;
+  const w = ctx.measureText(text).width + c.padX * 2;
+  const x = (viewport.width - w) / 2;
+  ctx.fillStyle = h.panel;
+  ctx.fillRect(x, c.y, w, c.h);
+  ctx.fillStyle = h.warn;
+  ctx.fillRect(x, c.y, 4, c.h);
+  ctx.fillStyle = h.text;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, viewport.width / 2 + 2, c.y + c.h / 2 + 1);
+  ctx.restore();
+}
+
+// hud: { race, playerId, start, aero, battery, tyres?, pitLabel?, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
 export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   const cfg = CONFIG.readout;
   const touch = hud.device === 'touch';
@@ -45,6 +64,7 @@ export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   }
   ctx.restore();
 
+  if (hud.pitLabel) drawPitLabel(ctx, viewport, theme, hud.pitLabel);
   if (hud.lowerThird) drawLowerThird(ctx, viewport, theme, hud.lowerThird, touch ? lowerThirdConfig() : CONFIG.lowerThirds);
-  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, device: hud.device }, nowS);
+  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, tyres: hud.tyres, device: hud.device }, nowS);
 }
