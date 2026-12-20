@@ -95,7 +95,7 @@ describe('createEngineSound', () => {
     const ctx = fakeAudioContext();
     const s = createEngineSound(CONFIG.audio, () => ctx);
     s.update(base);
-    expect(ctx.oscs).toHaveLength(2);
+    expect(ctx.oscs).toHaveLength(3); // saw, square, whine (T-320)
     expect(ctx.sources).toHaveLength(2);
     const master = ctx.gains[0];
     expect(master.gain.targets.at(-1)).toBe(CONFIG.audio.volume);

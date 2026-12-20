@@ -9,6 +9,7 @@ export function fakeAudioContext(state = 'suspended') {
   const filters = [];
   const sources = [];
   const gains = [];
+  const delays = [];
   const ctx = {
     currentTime: 0,
     sampleRate: 1000,
@@ -20,6 +21,7 @@ export function fakeAudioContext(state = 'suspended') {
     filters,
     sources,
     gains,
+    delays,
     resume() { this.resumeCalls++; this.state = 'running'; return Promise.resolve(); },
     close() { this.closed = true; return Promise.resolve(); },
     createOscillator() {
@@ -41,6 +43,7 @@ export function fakeAudioContext(state = 'suspended') {
       filters.push(f);
       return f;
     },
+    // Opt in with `withDelayAndPan` so older tests keep a minimal context.
     createGain() {
       const node = {
         gain: {
@@ -56,6 +59,23 @@ export function fakeAudioContext(state = 'suspended') {
       gains.push(node);
       return node;
     },
+  };
+  return ctx;
+}
+
+// A fake that also has delay and stereo panner nodes (T-320).
+export function fakeAudioContextFull(state = 'suspended') {
+  const ctx = fakeAudioContext(state);
+  ctx.createDelay = () => {
+    const d = { delayTime: { value: 0 }, connect() {} };
+    ctx.delays.push(d);
+    return d;
+  };
+  ctx.panners = [];
+  ctx.createStereoPanner = () => {
+    const p = { pan: param(), connect() {} };
+    ctx.panners.push(p);
+    return p;
   };
   return ctx;
 }

@@ -21,6 +21,13 @@ export function engineHz(speed, maxSpeed, config = CONFIG.audio.engine) {
   return idleHz + (topHz - idleHz) * frac * scale;
 }
 
+/** 0 below `start`, 1 at 1, smooth between. Used for the top-speed whine and thinning. */
+export function smoothTop(r, start) {
+  if (!(r > start)) return 0;
+  const t = clamp01((r - start) / (1 - start));
+  return t * t * (3 - 2 * t);
+}
+
 /** Crowd level 0..1 from the distance in metres to the nearest grandstand: 1 within nearM, 0 past farM. */
 export function crowdLevel(distanceM, config = CONFIG.audio.crowd) {
   if (!Number.isFinite(distanceM)) return 0;
@@ -65,6 +72,11 @@ export function createEngineSound(config = CONFIG.audio, audioContextFactory = d
   let graph = null;
   let swell = 1;
   let swellAt = 0;
+  // T-320 life: slow random drift, smoothed throttle, gusts.
+  let wobble = 0, wobbleTarget = 0, wobbleAt = 0;
+  let gust = 0.5, gustTarget = 0.5, gustAt = 0;
+  let throttleAvg = 0;
+  let lastNow = 0;
 
   function getContext() {
     if (disposed) return null;
@@ -133,8 +145,28 @@ export function createEngineSound(config = CONFIG.audio, audioContextFactory = d
     const crowdSrc = noiseSource(audio);
     crowdSrc.connect(crowdFilter);
 
-    for (const node of [saw, square, windSrc, crowdSrc]) node.start();
-    return { master, engineGain, engineFilter, squareGain, saw, square, windGain, windFilter, crowdGain, crowdFilter };
+    // High whine harmonic: grows near top speed, rises with boost.
+    const whineGain = gainNode(audio, 0, master);
+    const whine = audio.createOscillator();
+    whine.type = 'sine';
+    whine.frequency.value = e.idleHz * config.engineLife.whineRatio;
+    whine.connect(whineGain);
+
+    // Stands slapback: engine -> delay (with feedback) -> master. Skipped when the context has no delay node.
+    let echoSend = null;
+    if (typeof audio.createDelay === 'function') {
+      const L = config.engineLife;
+      const delay = audio.createDelay(0.5);
+      if (delay.delayTime) delay.delayTime.value = L.echoMs / 1000;
+      echoSend = gainNode(audio, 0, delay);
+      const feedback = gainNode(audio, L.echoFeedback, delay);
+      delay.connect(feedback);
+      delay.connect(master);
+      engineGain.connect(echoSend);
+    }
+
+    for (const node of [saw, square, windSrc, crowdSrc, whine]) node.start();
+    return { master, engineGain, engineFilter, squareGain, saw, square, windGain, windFilter, crowdGain, crowdFilter, whine, whineGain, echoSend };
   }
 
   // Ease a parameter to a value: no clicks. Falls back to a direct set on a bare param.
@@ -169,22 +201,59 @@ export function createEngineSound(config = CONFIG.audio, audioContextFactory = d
     const duck = state.duck ? config.duck : 1;
     const boost = state.boost ? 1 : 0;
 
-    const hz = engineHz(speed, maxSpeed, e);
+    const L = config.engineLife;
+    const now = audio.currentTime || 0;
+    const dtAudio = Math.max(0, Math.min(0.25, now - lastNow));
+    lastNow = now;
+    const approach = (cur, target, seconds) => cur + (target - cur) * Math.min(1, dtAudio / seconds);
+    const steer = Math.min(1, Math.abs(state.steer || 0));
+    const crest = Math.max(-1, Math.min(1, state.crest || 0));
+    const top = smoothTop(r, L.whineStart);
+
+    // Slow pitch wobble, load from throttle and steering, a lift over crests. All as one pitch multiplier.
+    if (now >= wobbleAt) {
+      wobbleTarget = (Math.random() * 2 - 1) * L.wobblePct;
+      wobbleAt = now + L.wobbleSeconds * (0.6 + 0.8 * Math.random());
+    }
+    wobble = approach(wobble, wobbleTarget, L.wobbleSmooth);
+    throttleAvg = approach(throttleAvg, throttle, L.loadSmooth);
+    const pitchMul =
+      1 + wobble + L.loadThrottlePct * (throttle - throttleAvg) + L.loadSteerPct * steer * r + L.crestPitch * Math.max(0, crest);
+
+    const hz = engineHz(speed, maxSpeed, e) * pitchMul;
     ease(g.saw.frequency, hz, tc);
     ease(g.square.frequency, hz * e.subRatio, tc);
+    ease(g.whine.frequency, hz * L.whineRatio * (boost ? L.boostWhineRatio : 1), tc);
+    ease(g.whineGain.gain, (L.whineGain + boost * L.boostWhineGain) * top * top * duck, tc);
     ease(g.squareGain.gain, e.squareGain + boost * e.boostEdgeGain, tc);
-    const cutoff = (e.cutoffMinHz + (e.cutoffMaxHz - e.cutoffMinHz) * throttle) * (boost ? e.boostCutoffMul : 1);
+    const thin = state.open ? 1 - (1 - L.openThinCutoffMul) * top : 1; // wing open at top speed: the note thins
+    const cutoff = (e.cutoffMinHz + (e.cutoffMaxHz - e.cutoffMinHz) * throttle) * (boost ? e.boostCutoffMul : 1) * thin;
     ease(g.engineFilter.frequency, cutoff, tc);
     ease(g.engineGain.gain, e.gain * (e.coastGain + (1 - e.coastGain) * throttle) * duck, tc);
 
     const w = config.wind;
     const r2 = r * r;
-    ease(g.windGain.gain, w.gain * (r2 + (state.open ? w.openGain : 0)) * duck, tc);
-    ease(g.windFilter.frequency, w.cutoffMinHz + (w.cutoffMaxHz - w.cutoffMinHz) * r2, tc);
+    if (now >= gustAt) {
+      gustTarget = Math.random();
+      gustAt = now + L.gustSeconds * (0.5 + Math.random());
+    }
+    gust = approach(gust, gustTarget, L.gustSmooth);
+    const gustSigned = (gust - 0.5) * 2; // -1..1, strongest at speed
+    const crestWind = 1 + L.crestWind * Math.max(0, crest);
+    ease(
+      g.windGain.gain,
+      w.gain * (r2 + (state.open ? w.openGain : 0)) * (1 + L.gustGain * gustSigned * r) * crestWind * duck,
+      tc,
+    );
+    ease(g.windFilter.frequency, (w.cutoffMinHz + (w.cutoffMaxHz - w.cutoffMinHz) * r2) * (1 + L.gustCutoff * gustSigned * r), tc);
+    if (g.echoSend) {
+      const crowdNow = clamp01(state.crowd || 0);
+      const echo = crowdNow > L.echoCrowdMin ? (crowdNow - L.echoCrowdMin) / (1 - L.echoCrowdMin) : 0;
+      ease(g.echoSend.gain, L.echoGain * echo, 0.3);
+    }
 
     // Slow random swell, a new target every few seconds.
     const c = config.crowd;
-    const now = audio.currentTime;
     if (now >= swellAt) {
       swell = c.swellMin + (1 - c.swellMin) * Math.random();
       swellAt = now + c.swellSeconds;

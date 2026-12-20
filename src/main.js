@@ -23,6 +23,7 @@ import { createLowerThirds } from './hud/lowerthirds.js';
 import { createStartSound } from './audio/startSound.js';
 import { createImpactSound } from './audio/impactSound.js';
 import { createEngineSound, crowdLevel, nearestSpriteDistances } from './audio/engineSound.js';
+import { createRoadSound, crestFor, slopeOf, nearestCar } from './audio/roadSound.js';
 import { sharedAudioContext } from './audio/audioContext.js';
 import { createStart } from './game/start.js';
 import { placeProps } from './game/props.js';
@@ -111,11 +112,13 @@ const audioContext = sharedAudioContext(); // one context for every sound module
 const startSound = createStartSound(CONFIG.audio, audioContext);
 const impactSound = createImpactSound(CONFIG.audio, audioContext);
 const engineSound = createEngineSound(CONFIG.audio, audioContext);
+const roadSound = createRoadSound(CONFIG.audio, audioContext); // road texture, crests, passing-car voice (T-320)
 const grandstandDistance = nearestSpriteDistances(segments, segLen); // per segment, computed once (T-602)
 function applySound() {
   startSound.setMuted(!settings.sound);
   impactSound.setMuted(!settings.sound);
   engineSound.setMuted(!settings.sound);
+  roadSound.setMuted(!settings.sound);
 }
 // Once per rendered frame. Sound runs in quali and race only; pause, title, finish and results fade it out.
 function updateEngineSound() {
@@ -123,7 +126,22 @@ function updateEngineSound() {
   const active = (screen === 'quali' || screen === 'race') && overlay === null;
   const phase = screen === 'race' ? start.state().phase : 'go';
   const aeroOpen = playerAero().state().open;
+  const seg = findSegment(segments, car.z);
+  const next = segments[(seg.index + 1) % segments.length];
+  const crest = crestFor(slopeOf(seg, segLen), slopeOf(next, segLen), segLen, car.speed);
+  const duck = phase === 'lights' || phase === 'hold';
+  roadSound.update({
+    speed: car.speed,
+    maxSpeed: CONFIG.car.maxSpeed,
+    surface: car.surface,
+    crest,
+    other: active ? nearestCar(car, aiCars, lapLength) : null,
+    duck,
+    active,
+  });
   engineSound.update({
+    crest,
+    steer: input.state.steer,
     speed: car.speed,
     maxSpeed: CONFIG.car.maxSpeed,
     throttle: input.state.throttle,
@@ -571,6 +589,7 @@ const unlockAudio = () => {
   startSound.unlock();
   impactSound.unlock();
   engineSound.unlock();
+  roadSound.unlock();
 };
 window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pointerdown', unlockAudio);
