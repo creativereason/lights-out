@@ -9,11 +9,12 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 
 - Finish skip fix: Enter on the finish runs the field to the flag and shows results at once (was waiting up to `finishTimeoutS`).
 - T-319 corner grip limit: the player can no longer corner 25 to 50% over apex speeds; AI recalibrated (Normal 1.3 to 3.7% off a perfect lap). Quali times use `paceExponent` 0.7. Old ghosts dropped (v2).
+- T-321 crowd and victory music merged (status `review`, not listened to).
 - T-320 sound variation merged (status `review`, not listened to).
 
 **Next**
 - Brian: play a 3- and 5-lap race; judge the tyre cliff (grip 0.63 dead, `CONFIG.tyres.minGrip`) and the pit entry from the T11 exit (`pit.entry_m` 3780, `blend_m` [140, 60]).
-- Brian: listen to T-602; phone check T-206; then decide T-207 and the T-604 circuit 2 design.
+- Brian: listen to T-602, T-320 and T-321 (crowd near stands, win music); phone check T-206; then decide T-207 and the T-604 circuit 2 design.
 
 ## 2026-12-19 · claude/opus (orchestrator) · Pit lane, AI follow-ups, touch HUD, mobile shell
 
