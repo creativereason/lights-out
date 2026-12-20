@@ -160,10 +160,17 @@ describe('buildSegments', () => {
       expect(segs[8].pit.outerEnd).toBeCloseTo(1.5); // ends at the exit
     });
 
-    it('sets the run-off on its side to asphalt over the full-width part only', () => {
-      for (const i of [18, 19, 0, 1, 2, 3, 4, 5]) expect(segs[i].runoff.left).toBe('asphalt');
-      for (const i of [15, 16, 6, 7, 8, 10]) expect(segs[i].runoff.left).toBe('grass');
+    it('sets the run-off on its side to asphalt over the whole range, blends included (T-601)', () => {
+      for (const i of inRange) expect(segs[i].runoff.left).toBe('asphalt');
+      for (const i of [9, 10, 14]) expect(segs[i].runoff.left).toBe('grass');
       expect(segs.every((s) => s.runoff.right === 'grass')).toBe(true);
+    });
+
+    it('sets wallX over the full-width part only, when wall_offset is given (T-601)', () => {
+      expect(segs.every((s) => s.pit?.wallX === undefined)).toBe(true);
+      const walled = buildSegments({ ...track, pit: { ...pit, wall_offset: 1.3 } }, cfg);
+      for (const i of [18, 19, 0, 1, 2, 3, 4, 5]) expect(walled[i].pit.wallX).toBe(1.3);
+      for (const i of [15, 16, 17, 6, 7, 8]) expect(walled[i].pit.wallX).toBeUndefined();
     });
 
     it('marks the speed-limit lines with their distance into the segment', () => {

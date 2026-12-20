@@ -323,6 +323,7 @@ function driveCars(dt, live, go) {
   }
   if (go) for (const ai of aiCars) ai.update(dt, segments, { pace, cars: allCars });
   impactSound.play(resolveCollisions(allCars.filter((c) => !parked.has(c.id)), segments, dt));
+  if (car.wallHit) impactSound.play([{ type: 'prop', car, spun: false }]); // pit wall contact (T-601), player only
   for (const c of allCars) c.z = wrapLap(c.z);
   backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
   syncCamera();
