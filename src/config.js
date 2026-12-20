@@ -346,6 +346,40 @@ export const CONFIG = {
       gain: 0.3, bandHz: 900, q: 0.8, nearM: 40, farM: 260, // full level inside nearM, silent past farM
       swellSeconds: 2.5, swellMin: 0.55, // new random swell target every swellSeconds, from swellMin to 1
     },
+    // T-320 sound variation. Everything below multiplies or adds to the T-602 bed. Not listened to yet: tune by ear.
+    engineLife: {
+      wobblePct: 0.015, wobbleSeconds: 1.6, wobbleSmooth: 0.7, // slow random pitch drift, +-1.5%, new target every ~1.6 s
+      loadThrottlePct: 0.012, loadSteerPct: -0.006, // pitch reacts to a throttle change (vs its smoothed value) and to steering
+      loadSmooth: 0.35, // seconds for the smoothed throttle
+      whineRatio: 2.0, whineGain: 0.1, whineStart: 0.8, boostWhineGain: 0.08, boostWhineRatio: 1.06, // sine harmonic, fades in over speed/max from whineStart to 1
+      openThinCutoffMul: 0.82, // wing open at top speed: low-pass closes to this share
+      gustGain: 0.35, gustCutoff: 0.25, gustSeconds: 2.2, gustSmooth: 0.9, // wind gain +-35% and cutoff +-25% at top speed
+      crestPitch: 0.025, crestWind: 0.4, // over a crest: engine pitch up 2.5%, wind +40% at crest = 1
+      echoMs: 75, echoFeedback: 0.22, echoGain: 0.35, // stands slapback, scaled by crowd above echoCrowdMin
+      echoCrowdMin: 0.5,
+    },
+    road: {
+      gain: 0.5, // master for the road layer, multiplies `volume`
+      fadeSeconds: 0.2, paramSeconds: 0.05,
+      // Rumble by surface: noise level (x speed/max), low-pass Hz, and how much it jitters.
+      surfaces: {
+        track: { gain: 0.1, cutoffHz: 260, jitter: 0 },
+        kerb: { gain: 0.22, cutoffHz: 900, jitter: 0, buzz: 0.5 }, // buzz = square gain at speed/stripeM Hz
+        asphalt: { gain: 0.3, cutoffHz: 1800, jitter: 0.1 }, // run-off and pit lane: rougher
+        grass: { gain: 0.38, cutoffHz: 160, jitter: 0.6, jitterSeconds: 0.14 }, // dull, random bumps
+        gravel: { gain: 0.5, cutoffHz: 3200, jitter: 1, crunch: true }, // per-frame random bursts
+      },
+      stripeM: 2, // kerb stripe length: buzz rate = speed / stripeM
+      buzzMaxHz: 90, buzzCutoffHz: 500,
+      seamEveryM: 12, seamMaxHz: 10, seamGain: 0.5, seamCutoffHz: 140, seamDecay: 0.035, // tar seams on `track`
+      crestLiftRef: 30, // vertical accel (m/s^2) that counts as crest = 1
+      thumpAt: -0.35, thumpGain: 0.9, thumpCutoffHz: 110, thumpDecay: 0.09, thumpGapSeconds: 0.45, // landing on a compression
+      speedMin: 5, // below this the road layer is silent
+    },
+    doppler: {
+      rangeM: 60, gain: 0.22, soundSpeed: 500, ratioMin: 0.8, ratioMax: 1.25, // c/(c - closing), clamped
+      cutoffHz: 1300, pan: 0.8, fadeSeconds: 0.12, paramSeconds: 0.08, // pan = x offset (road units) to -1..1
+    },
     duck: 0.5, // engine and wind level while the start lights are showing
     paramSeconds: 0.06, fadeSeconds: 0.2, // setTargetAtTime time constants: per-frame params, pause fade
   },

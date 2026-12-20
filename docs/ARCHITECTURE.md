@@ -641,6 +641,9 @@ export function nearestSpriteDistances(segments, segmentLength, name)          /
 
 Engine (saw + detuned square, low-pass opened by throttle), wind (noise, rises with speed squared) and crowd (band-passed noise, swell) all run under one master gain. `main.js` calls `update` once per rendered frame; `active` is true only in quali and race with no overlay, so pause, title, finish and results fade out. `duck` halves engine and wind while the start lights show. Every parameter change uses `setTargetAtTime`. The context is created lazily on the first active, unmuted update. Main passes one `sharedAudioContext()` getter to all three sound modules. Tuning lives in `CONFIG.audio.engine|wind|crowd|duck`.
 
+### audio/roadSound.js (T-320)
+`createRoadSound(config, audioContextFactory)` returns `{ update, unlock, setMuted, dispose }`. Its own graph on the shared context: surface rumble (noise, low-passed; kerb buzz at speed/`stripeM` Hz; tar seams every `seamEveryM` on `track`; random bumps on grass; per-frame crunch on gravel; pit lane counts as `asphalt`), a landing thump on a compression, and one passing-car voice (saw, doppler, `StereoPannerNode` when available) for the nearest AI car within `doppler.rangeM`. State: `{ active, speed, maxSpeed, surface, crest, other, duck }`. Pure helpers: `rumbleFor`, `seamRate`, `dopplerRatio`, `crestFor`, `slopeOf`, `nearestCar`. `createEngineSound` also takes `steer` and `crest`, and now has pitch wobble, load, a whine harmonic near top speed, wind gusts, wing-open thinning and a stands slapback delay (`CONFIG.audio.engineLife`). Tuning: `CONFIG.audio.road|doppler|engineLife`. Nodes are created once; per frame only parameters change.
+
 ### Integration summary
 
 | Task | Edits `main.js` | What it wires |
