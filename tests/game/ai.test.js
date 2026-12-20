@@ -11,9 +11,11 @@ import valle from '../../src/data/tracks/valle.json';
 
 const team = { id: 'aurora', name: 'Aurora', color: '#1FA39A', drivers: ['Kovac', 'Ruiz'] };
 const DT = CONFIG.loop.step;
-// Good human reference: the skill-1 driving logic with the full brake curve and boost whenever
-// no corner is within 100 m (T-316). Not a game config; a yardstick for the AI.
-const HUMAN = { brakeShare: 1, brakeShareGain: 0, boostCharge: 0, boostStraightM: 100 };
+// Good human reference: the AI driving logic at the car's own corner limit (gripSpeed * (1 + cornerMargin), T-319)
+// with the full brake curve and boost whenever no corner is within 100 m (T-316). Drive it at HUMAN_SKILL.
+// Not a game config; a yardstick for the AI.
+const HUMAN = { brakeShare: 1, brakeShareGain: 0, cornerSkillGain: 1, boostCharge: 0, boostStraightM: 100 };
+const HUMAN_SKILL = 1 + CONFIG.car.cornerMargin;
 // Top speed with the wing open and the overtake boost, the most the car can reach.
 const TOP = CONFIG.car.maxSpeed * CONFIG.aero.openMaxSpeedScale * CONFIG.battery.overtakeMaxSpeedScale;
 
@@ -68,10 +70,13 @@ function flyingLap(skill, track, segments, config = CONFIG.ai) {
 describe('buildPaceMap', () => {
   const segments = buildSegments(valle);
   const pace = buildPaceMap(valle, segments);
-  it('caps corners from apex_kmh and leaves others Infinity', () => {
+  it('caps corners from segment.gripSpeed (apex_kmh, blended at the ends) and leaves others Infinity', () => {
     const t1 = valle.sections.find((s) => s.id === 'T1');
-    const seg = segments.find((s) => s.sectionId === 'T1');
-    expect(pace.corner[seg.index]).toBeCloseTo(t1.apex_kmh / 3.6, 6);
+    const t1segs = segments.filter((s) => s.sectionId === 'T1');
+    const mid = t1segs[Math.floor(t1segs.length / 2)];
+    expect(pace.corner[mid.index]).toBeCloseTo(t1.apex_kmh / 3.6, 6);
+    for (const seg of t1segs) expect(pace.corner[seg.index]).toBe(seg.gripSpeed);
+    expect(pace.corner[t1segs[0].index]).toBeGreaterThan(t1.apex_kmh / 3.6);
     expect(pace.corner[10]).toBe(Infinity);
     const t2 = segments.find((s) => s.sectionId === 'T2');
     expect(pace.corner[t2.index]).toBe(Infinity);
@@ -151,9 +156,10 @@ describe('createAiCar', () => {
     const pace = buildPaceMap(track, segments);
     const car = createAiCar(team, 0);
     let atCorner = null;
+    // Past the corner's entry blend (T-319), where the cap is the full apex speed.
     for (let i = 0; i < 60 * 60 && atCorner == null; i++) {
       car.update(DT, segments, { pace, cars: [] });
-      if (car.z >= 2000) atCorner = car.speed;
+      if (car.z >= 2000 + CONFIG.road.gripBlendM[0]) atCorner = car.speed;
     }
     expect(atCorner).not.toBeNull();
     const cap = (90 / 3.6) * skillPace(car.skill).corner;
@@ -284,15 +290,15 @@ describe('Valle lap', () => {
     const times = [0.89, 0.95, 1, 1.03].map((s) => driveLap(s, valle, segments).t);
     for (let i = 1; i < times.length; i++) expect(times[i]).toBeLessThan(times[i - 1]);
   });
-  it('Normal is a race for a good human: best AI about 1% off, slowest about 4%', () => {
-    const human = flyingLap(1, valle, segments, { ...CONFIG.ai, ...HUMAN });
+  it('Normal is a race for a good human: best AI about 1.3% off, slowest about 4%', () => {
+    const human = flyingLap(HUMAN_SKILL, valle, segments, { ...CONFIG.ai, ...HUMAN });
     const normal = aiConfigFor({ difficulty: 'normal' }).skills;
     const best = flyingLap(Math.max(...normal), valle, segments).t;
     const worst = flyingLap(Math.min(...normal), valle, segments).t;
     console.log(`T-316 Valle flying laps: human ${human.t.toFixed(2)} s, Normal best ${best.toFixed(2)} s, slowest ${worst.toFixed(2)} s`);
     expect(human.maxOff).toBe(0);
-    expect(best / human.t - 1).toBeGreaterThan(0.005);
-    expect(best / human.t - 1).toBeLessThan(0.015);
+    expect(best / human.t - 1).toBeGreaterThan(0.008);
+    expect(best / human.t - 1).toBeLessThan(0.018);
     expect(worst / human.t - 1).toBeGreaterThan(0.03);
     expect(worst / human.t - 1).toBeLessThan(0.05);
   });
@@ -302,7 +308,8 @@ describe('Valle lap', () => {
     const normal = best('normal');
     const hard = best('hard');
     expect(easy / normal - 1).toBeGreaterThan(0.04);
-    expect(normal / hard - 1).toBeGreaterThan(0.01);
+    // The AI never plans past the car's corner limit (T-319), so Hard's best tops out near a good human's pace.
+    expect(normal / hard - 1).toBeGreaterThan(0.006);
   });
 });
 
@@ -313,7 +320,7 @@ describe('Normal race in traffic', () => {
     const aiCfg = { ...aiConfigFor({ difficulty: 'normal' }), defendBoost };
     const pace = buildPaceMap(valle, segments, aiCfg);
     const cars = aiCfg.skills.map((_, i) => createAiCar({ ...team, id: `ai${i}`, drivers: [`Ai${i}`] }, i, aiCfg));
-    const you = createAiCar({ ...team, id: 'you', drivers: ['You'] }, 0, { ...aiCfg, ...HUMAN, skills: [1] });
+    const you = createAiCar({ ...team, id: 'you', drivers: ['You'] }, 0, { ...aiCfg, ...HUMAN, skills: [HUMAN_SKILL] });
     cars.push(you);
     cars.forEach((c, slot) => Object.assign(c, gridPosition(slot, lap)));
     const race = createRace(cars.map((c) => ({ id: c.id, name: c.name, team, isPlayer: c === you })), lap, { ...CONFIG.race, laps: 3 });
@@ -353,7 +360,7 @@ describe('Normal race in traffic', () => {
       const c = createAiCar({ ...team, id: `ai${i}`, drivers: [`Ai${i}`] }, i, aiCfg);
       return c;
     });
-    const you = createAiCar({ ...team, id: 'you', drivers: ['You'] }, 0, { ...aiCfg, ...HUMAN, skills: [1] });
+    const you = createAiCar({ ...team, id: 'you', drivers: ['You'] }, 0, { ...aiCfg, ...HUMAN, skills: [HUMAN_SKILL] });
     cars.push(you);
     cars.forEach((c, slot) => Object.assign(c, gridPosition(slot, lap)));
     const race = createRace(cars.map((c) => ({ id: c.id, name: c.name, team, isPlayer: c === you })), lap, { ...CONFIG.race, laps: 3 });

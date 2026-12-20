@@ -93,6 +93,24 @@ export function pitWallClamp(car, prevX, segment, config = CONFIG.car) {
   return true;
 }
 
+/**
+ * Corner grip limit (T-319), shared by the player and every AI car: the highest speed (m/s) the car can carry
+ * through `segment` without sliding. `segment.gripSpeed * grip * (1 + cornerMargin)`, lowered with the wing open
+ * (the limit is a lateral grip, so it scales with 1 / sqrt(centrifugalScale)). Infinity on straights and flat-out
+ * corners.
+ */
+export function cornerLimit(segment, grip = 1, mods = NO_MODS, config = CONFIG.car) {
+  const g = segment?.gripSpeed;
+  if (!(g > 0) || !Number.isFinite(g)) return Infinity;
+  const scale = mods?.centrifugalScale ?? 1;
+  return (g * grip * (1 + config.cornerMargin)) / Math.sqrt(scale > 0 ? scale : 1);
+}
+
+/** Overspeed ratio past the corner limit: speed / limit - 1, or 0 at or under it. */
+export function overLimit(speed, limit) {
+  return Number.isFinite(limit) && speed > limit ? speed / limit - 1 : 0;
+}
+
 function isOffRoad(surface) {
   return surface === 'grass' || surface === 'gravel';
 }
@@ -156,6 +174,7 @@ export function createPlayerCar(config = CONFIG.car) {
     tyres: null, // createTyres() (T-601); null means grip 1 and no wear
     wallHit: false, // true for the step a pit wall contact happened (T-601), for the impact cue
     wallCooldown: 0,
+    slide: 0, // T-319: while sliding past the corner limit, the slide's peak overspeed ratio; 0 when gripping
 
     update(dt, inputState, segment, mods = NO_MODS) {
       const m = mods === NO_MODS ? NO_MODS : combineMods(mods);
@@ -171,6 +190,7 @@ export function createPlayerCar(config = CONFIG.car) {
       const hadHold = car.hold > 0;
       const holding = hadHold && !offRoad;
       const topSpeed = cfg.maxSpeed * m.maxSpeedScale;
+      const limit = cornerLimit(segment, grip, m, cfg); // T-319
 
       if (holding) {
         car.speed = 0;
@@ -204,8 +224,10 @@ export function createPlayerCar(config = CONFIG.car) {
         } else if (surface === 'asphalt') {
           cap *= cfg.asphaltMaxSpeedScale;
         }
-        // Never accelerate past the cap, but do not snap a faster car down to it.
-        car.speed = Math.min(car.speed, Math.max(before, cap));
+        // Never accelerate past the cap, but do not snap a faster car down to it. The corner limit is such a cap
+        // (T-319): tyres at the limit have no grip left to drive the car any faster.
+        // While sliding, the throttle cannot add speed at all.
+        car.speed = Math.min(car.speed, Math.max(before, car.slide > 0 ? before : Math.min(cap, limit)));
         if (surface === 'track') car.speed = Math.min(car.speed, topSpeed);
       }
       car.speed = Math.max(0, car.speed);
@@ -221,6 +243,20 @@ export function createPlayerCar(config = CONFIG.car) {
       const push = curve * cfg.centrifugal * m.centrifugalScale * speedRatio * speedRatio;
       car.x -= (push / grip) * dt;
 
+      // Corner limit (T-319). A car past it slides: car.slide holds the peak overspeed ratio of the slide. While over
+      // the limit the car runs wide (slideGain * over half-widths per second, outward). For the whole slide the tyres
+      // scrub scrubRate * slide * speed m/s^2 and the throttle adds nothing, until the speed is back under
+      // limit * (1 - slideRecover * slide): carrying too much speed in costs more than it gains. The slide ends at
+      // the corner exit too. Grass and gravel have their own low speeds and no slide.
+      const over = offRoad || holding ? 0 : overLimit(car.speed, limit);
+      if (offRoad || holding || !Number.isFinite(limit)) car.slide = 0;
+      else if (over > car.slide) car.slide = over;
+      if (over > 0) car.x -= Math.sign(curve) * cfg.slideGain * over * dt;
+      if (car.slide > 0) {
+        car.speed = Math.max(0, car.speed - cfg.scrubRate * car.slide * car.speed * dt);
+        if (car.speed <= limit * (1 - cfg.slideRecover * car.slide)) car.slide = 0;
+      }
+
       // Pit wall (T-601): a glancing contact clamps x and scrubs speed once per pitWallCooldown.
       car.wallHit = false;
       if (car.wallCooldown > 0) car.wallCooldown = Math.max(0, car.wallCooldown - dt);
@@ -234,8 +270,10 @@ export function createPlayerCar(config = CONFIG.car) {
       car.z += car.speed * dt;
 
       car.surface = surfaceAt(car.x, segment, cfg);
-      // Wear: lateral is the share of the steer limit the corner uses, as on new tyres.
-      if (car.tyres) car.tyres.update(dt, { speed: car.speed, lateral: push / (cfg.steerRate * m.steerScale), brake, throttle, surface: car.surface });
+      // Wear: lateral is the share of the steer limit the corner uses, as on new tyres, plus slideWear per unit of
+      // slide (T-319).
+      const lateral = Math.abs(push) / (cfg.steerRate * m.steerScale) + cfg.slideWear * car.slide;
+      if (car.tyres) car.tyres.update(dt, { speed: car.speed, lateral, brake, throttle, surface: car.surface });
       updateOffTrack(car, dt, exitZ, cfg, car.surface, segment);
 
       // Hold counts down off the road too, so a spin that ends on the grass cannot hold forever.

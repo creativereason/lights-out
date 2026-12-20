@@ -26,6 +26,8 @@ export const CONFIG = {
     hazeAlpha: 0.6, // haze opacity at the horizon line
     pitLineRatio: 0.05, // pit lane edge lines, fraction of road half-width (T-314)
     pitLimiterM: 0.6, // length along the road of a pit speed-limit line, meters
+    // T-319: segment.gripSpeed blends in over the first and out over the last this many meters of a corner.
+    gripBlendM: [10, 10],
     runoffDrawWidth: 2.5, // matches CONFIG.car.wallEdge // half-widths from the centre line to the outer edge of a gravel or asphalt run-off band
   },
 
@@ -86,6 +88,12 @@ export const CONFIG = {
     steerRate: 0.7,
     // Push per half-width: holdable while curve * centrifugal * speedRatio <= steerRate.
     centrifugal: 0.37,
+    // Corner grip limit (T-319), same for the player and the AI: segment.gripSpeed * tyre grip * (1 + cornerMargin).
+    // cornerMargin is the human's edge over the reference (apex_kmh) line. Throttle cannot push the car past the
+    // limit. Carried past it, over = speed / limit - 1 and the car slides (see car.js): outward at slideGain * over
+    // half-widths per second, scrubbing scrubRate * peakOver * speed m/s^2 with no drive until the speed is under
+    // limit * (1 - slideRecover * peakOver), and wearing its tyres as if lateral load rose by slideWear * peakOver.
+    cornerMargin: 0.03, slideGain: 40, scrubRate: 1.5, slideRecover: 1.5, slideWear: 10,
     steerSpriteThreshold: 0.3, // |steer| above this uses the turn frame
     // Rear car SVGs: viewBox height 72, ground at y=59. Bottom-centre draw sits this
     // fraction of sprite height too low; T-108 shifts the sprite up by height * ratio.
@@ -194,11 +202,14 @@ export const CONFIG = {
   ai: {
     // Pace factor per opponent, by opponent index. 1 is the reference driver; skill scales corner
     // speed and the braking plan, not the car (same top speed, aero and battery as the player).
-    skills: [1.007, 1, 0.993, 0.986, 0.979],
+    // T-319: recalibrated for the corner limit; Normal's best laps about 1.3% off a good human, the slowest about 3.7%.
+    skills: [1.025, 1.017, 1.009, 1.001, 0.993],
     lookAheadM: 400,
-    cornerSkillGain: 1.5, // corner cap = apex * (1 + gain * (skill - 1))
-    brakeShare: 0.8, brakeShareGain: 2, brakeShareMin: 0.5, // planned share of the real brake curve at skill 1, per skill
+    cornerSkillGain: 0.75, // corner cap = apex * (1 + gain * (skill - 1))
+    cornerMax: null, // highest corner factor; null is 1 + car.cornerMargin, the car's own limit (T-319)
+    brakeShare: 0.8, brakeShareGain: 5, brakeShareMin: 0.5, // planned share of the real brake curve at skill 1, per skill
     lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
+    brakeLeadS: 0.1, // plan each corner's braking to end this many seconds early, so the brake band's lag stays under the limit (T-319)
     steerGain: 2.5, throttleBand: 0.5, brakeBand: 1.5, // steer per half-width; m/s over target before braking; m/s more to full brake
     overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
     gapMinSpeed: 10, // m/s floor when turning the gap to the car ahead into seconds
@@ -235,7 +246,7 @@ export const CONFIG = {
     lateralGain: 1, brakeGain: 0.5, // extra wear per meter for cornering load (share of the steer limit) and brake
     spinSpeed: 30, spinM: 20, // wheelspin below spinSpeed m/s; a second of full spin wears like spinM meters
     kerbScale: 1.5, offScale: 2, // wear per meter on kerbs and on any run-off
-    refLoad: 1.22, // mean load over a clean reference lap (measured), so the rate hits the cliff at cliffShare
+    refLoad: 1.18, // mean load over a clean reference lap (measured), so the rate hits the cliff at cliffShare
     tractionSpeed: 40, // m/s; below it, throttle traction falls toward grip (at a standstill, accel * grip)
     warnShare: 0.85, // HUD: the meter turns warn at this share of cliffWear
   },
@@ -278,10 +289,13 @@ export const CONFIG = {
   },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
   session: {
-    referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 recalibrated it
-    runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
+    // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-316 and T-319 recalibrated it.
+    referenceLapS: 63.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05],
+    // rollingSpeed is under the T11 corner limit (apex 140 km/h): the run-up starts in T11 (T-319).
+    runUpM: 150, rollingSpeed: 38, maxSeconds: 150,
   },
-  ghost: { hz: 20, alpha: 0.4, storagePrefix: 'lightsout.ghost.', version: 1 }, // T-603: best qualifying lap ghost
+  // T-603: best qualifying lap ghost. version 2 (T-319): laps stored before the corner grip limit are dropped.
+  ghost: { hz: 20, alpha: 0.4, storagePrefix: 'lightsout.ghost.', version: 2 },
   finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
   settings: {
     storageKey: 'lights-out.settings.v1',

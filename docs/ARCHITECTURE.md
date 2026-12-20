@@ -86,7 +86,9 @@ Keys: arrows or WASD to steer, throttle and brake; Space toggles aero; Shift hol
 
 ```js
 export function buildSegments(track, config = CONFIG.road) // returns Segment[]
-// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [], runoff: { left, right }, pit? } // runoff: 'grass' | 'gravel' | 'asphalt'; pit: see Track data (T-314)
+// Segment: { index, z: start meters, curve, y1, y2 (world elevation, meters), sectionId, aeroZone, color: 'light' | 'dark', sprites: [], runoff: { left, right }, gripSpeed, pit? } // runoff: 'grass' | 'gravel' | 'asphalt'; pit: see Track data (T-314)
+// gripSpeed (T-319): reference corner speed in m/s from the section's apex_kmh, blended at the corner's ends; Infinity
+// on straights and flat-out corners (no apex_kmh). See "Corner grip limit" under game/car.js.
 
 export function findSegment(segments, z) // Segment at distance z, wrapping
 
@@ -132,12 +134,14 @@ export function createBackdrop(layers, parallax) // layers: { far, mid, near } s
 
 ```js
 export function createPlayerCar(config = CONFIG.car) // returns Car
-// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, wallHit, wallCooldown, update(dt, inputState, segment) }
+// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, wallHit, wallCooldown, slide, update(dt, inputState, segment) }
 
 export function surfaceAt(x, segment, config = CONFIG.car) // 'track' | 'kerb' | 'grass' | 'gravel' | 'asphalt'
 export function pitOnSide(x, segment) // segment.pit if the lane is on x's side, else null (T-601)
 export function wallLimit(x, segment, config = CONFIG.car) // half-widths; past it the car resets (T-601)
 export function pitWallClamp(car, prevX, segment, config = CONFIG.car) // true on a pit wall contact (T-601)
+export function cornerLimit(segment, grip = 1, mods = NO_MODS, config = CONFIG.car) // m/s, Infinity off corners (T-319)
+export function overLimit(speed, limit) // speed / limit - 1, or 0 at or under the limit (T-319)
 export function updateOffTrack(car, dt, exitZ, config = CONFIG.car, surface, segment) // true if the car was reset
 export function countsAsLap(prevZ, nextZ, lapLength) // false when z moved backward
 ```
@@ -148,6 +152,13 @@ Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` sc
 - **grass** (escapable): throttle gives `grassAccel` up to `grassMaxSpeed`; above that speed falls at `grassOverDecel`; coasting drops `grassDecel`; brake is half strength. `offTime` runs and the car resets after `offLimit`.
 - **gravel** (a trap): speed drops at `gravelDecel`, throttle adds only `gravelAccel` up to `gravelMaxSpeed`, steering is scaled by `gravelSteerScale`. Below `gravelStuckSpeed`, `gravelTime` runs and the car resets after `gravelLimit` (`offTime` runs too).
 - Steering off the track uses `max(speedRatio, minSteerSpeedRatio)` when `speed > minSteerSpeed`, on every surface but gravel, so a slow car can turn back.
+
+**Corner grip limit (T-319).** One rule for the player and every AI car (the AI drives through the same `car.update`). `buildSegments` gives each segment `gripSpeed` (m/s): in a section with `apex_kmh`, `apex_kmh / 3.6 / sqrt(w)`, where `w` is a smoothstep from 0 at the section's ends to 1 inside, over the first `CONFIG.road.gripBlendM[0]` and the last `gripBlendM[1]` meters (blending curvature, so the limit falls from Infinity to the apex speed with no step); a segment takes the value at its midpoint. Elsewhere `gripSpeed` is Infinity. The car's limit is `cornerLimit(segment, grip, mods) = gripSpeed * grip * (1 + cornerMargin) / sqrt(mods.centrifugalScale)`, with `grip` the T-601 tyre grip. On track, kerb and asphalt:
+- the throttle never takes the car past the limit (it caps like `kerbMaxSpeedScale`: a faster car is not snapped down), so a car held on the throttle mid corner rides the limit and holds its line;
+- a car carried past it slides: `over = speed / limit - 1`; while `over > 0` the car moves outward at `slideGain * over` half-widths per second, on top of the centrifugal push. `car.slide` holds the slide's peak `over`. For the whole slide the tyres scrub `scrubRate * slide * speed` m/s^2 and the throttle adds nothing, until the speed is under `limit * (1 - slideRecover * slide)`; the slide also ends where the limit ends (corner exit) and on grass or gravel. Tyre wear sees `lateral + slideWear * slide`.
+- The existing centrifugal push still applies below the limit, for feel.
+
+So carrying speed in never pays: the scrub takes the car as far under the limit as it went over. 3% over stays on the track; 15% over mid corner leaves it (tested on T1, T4, T7, T11).
 - Rejoining the kerb or track clears `leftZ`, `offTime` and `gravelTime` with no hold and no speed loss. A reset (timer or wall) puts the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, and sets `hold = offRoadHold`. `hold` pins speed at 0 only while the car is on the track or kerb. The player and the AI share `updateOffTrack`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
 
 ## engine/loop.js (T-108)
@@ -181,10 +192,12 @@ props: {
   },
 },
 ai: {
-  skills: [1.007, 1, 0.993, 0.986, 0.979], // pace factor per opponent, by opponent index (T-316)
+  skills: [1.025, 1.017, 1.009, 1.001, 0.993], // pace factor per opponent, by opponent index (T-316, T-319)
   lookAheadM: 400,
-  cornerSkillGain: 1.5, // corner cap = apex * (1 + gain * (skill - 1))
-  brakeShare: 0.8, brakeShareGain: 2, brakeShareMin: 0.5, // planned share of the real brake curve
+  cornerSkillGain: 0.75, // corner cap = apex * min(cornerMax, 1 + gain * (skill - 1))
+  cornerMax: null, // null: 1 + car.cornerMargin, the car's own limit (T-319)
+  brakeShare: 0.8, brakeShareGain: 5, brakeShareMin: 0.5, // planned share of the real brake curve
+  brakeLeadS: 0.1, // plan braking to end this early (T-319)
   lineInset: 0.45, lineBlendM: 60, // apex x in half-widths, and meters over which the line blends
   steerGain: 2.5, throttleBand: 0.5, brakeBand: 1.5, // steer per half-width; m/s over target before braking; to full brake
   overtakeGapM: 45, overtakeShift: 0.5, shiftRate: 0.8, // trigger gap, lateral shift, half-widths per second
@@ -251,7 +264,7 @@ Stands and hoardings (`sideOn: true` in `CONFIG.props.sprites`) are drawn as fla
 ```js
 export function buildPaceMap(track, segments, config = CONFIG.ai) // returns PaceMap
 // PaceMap: { corner: number[], line: number[] }, one value per segment.
-//   corner[i]  speed cap in m/s from the section's apex_kmh / 3.6, or Infinity on straights
+//   corner[i]  speed cap in m/s: segment.gripSpeed (T-319; apex_kmh / 3.6 blended at the corner ends), or Infinity
 //   line[i]    racing-line x in half-widths: 0 on straights, toward the inside of the corner
 //              (negative for left corners) by up to config.lineInset, blended over config.lineBlendM
 
@@ -268,10 +281,10 @@ export function brakeFromSpeed(cap, distance, share, carCfg = CONFIG.car) // m/s
 `createAiCar` builds on `createPlayerCar` and drives it with a synthetic input `{ steer, throttle, brake }`, so the player physics and `updateOffTrack` apply unchanged. The AI never reimplements the off-track rule. `slot` is the grid slot (0 is pole).
 
 **Same car, skill in the driving (T-316).** Each AI car owns a `createAero()` and a `createBattery()`, exposed as `car.aero` and `car.battery`, and passes `combineMods(aero.modifiers(), battery.modifiers())` to the car update, exactly as `main.js` does for the player. Top speed and throttle are the car's: no skill scaling. `skill` is a pace factor (1 is the reference driver; lap time is close to `referenceLapS / skill`), and it shows in two places from `skillPace(skill)`:
-- corner speed: `corner = 1 + cornerSkillGain * (skill - 1)`, and each cap is `pace.corner[i] * corner`;
+- corner speed: `corner = min(cornerMax, 1 + cornerSkillGain * (skill - 1))`, and each cap is `pace.corner[i] * corner`. `cornerMax` (null) defaults to `1 + car.cornerMargin`: the AI never plans past the car's own corner limit (T-319), so a high skill gains only in braking past that point;
 - braking point: the AI plans with `share = clamp(brakeShare + brakeShareGain * (skill - 1), brakeShareMin, 1)` of the real full-brake decel (`car.brake` curve with `brakeLowFactor`, plus drag).
 
-Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` plus a feed-forward against centrifugal drift (scaled by the aero mods), clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each capped segment ahead, `brakeFromSpeed(cap * corner, distance, share)` is the highest speed from which the car can still brake to the cap. The target is the minimum of those (Infinity on a clear straight). Throttle 1 below the target, coast within `throttleBand` above it, then brake rising to 1 over `brakeBand`.
+Each step: find the segment, read `pace.line` for the target x, steer with `steerGain * (targetX - x)` plus a feed-forward against centrifugal drift (scaled by the aero mods), clamped to `[-1, 1]`. Look ahead up to `lookAheadM`: for each capped segment ahead, `brakeFromSpeed(cap * corner, max(0, distance - speed * brakeLeadS), share)` is the highest speed from which the car can still brake to the cap (`brakeLeadS`, T-319, absorbs the brake band's lag so the car does not arrive over the limit). The target is the minimum of those (Infinity on a clear straight). Throttle 1 below the target, coast within `throttleBand` above it, then brake rising to 1 over `brakeBand`.
 
 Aero: the AI asks to open whenever the segment is an aero zone and it is not braking; the shared auto-close on brake applies. Battery: harvest under braking as the player does. Boost while on throttle when either the car ahead (nearest by z, any lane) is within `battery.overtakeGapS` (gap = dz / max(speed, gapMinSpeed)) and no corner cap is within `boostAttackM`, or charge is at least `boostCharge` and no corner cap is within `boostStraightM`, or (with `ai.defendBoost`, T-317) the nearest car behind is within `battery.overtakeGapS` and no corner cap is within `boostAttackM`. The gap is passed to the battery, so the overtake bonus applies.
 
@@ -409,9 +422,11 @@ export function wearStep(dt, input, config)        // speed * dt * load + spinM 
 export function surfaceScale(surface, config)      // kerbScale on kerbs, offScale on any run-off, else 1
 ```
 
-Pure, no DOM. `load = (1 + lateralGain * |lateral| + brakeGain * brake) * surfaceScale(surface)`; `lateral` is the share of the steer limit the corner uses (`curve * centrifugal * centrifugalScale * speedRatio^2 / (steerRate * steerScale)`), `spin = throttle * max(0, 1 - speed / spinSpeed)`. `refLoad` is the mean load of a clean skill-1 lap of Valle (measured 1.22), so with no stop a reference driver reaches the cliff at `cliffShare` of the race distance at any lap count from 2 to 5. Races shorter than `minLaps` (2) and qualifying have no wear. Wear is always on in a race: there is no setting for it.
+Pure, no DOM. `load = (1 + lateralGain * |lateral| + brakeGain * brake) * surfaceScale(surface)`; `lateral` is the share of the steer limit the corner uses (`curve * centrifugal * centrifugalScale * speedRatio^2 / (steerRate * steerScale)`), `spin = throttle * max(0, 1 - speed / spinSpeed)`. `refLoad` is the mean load of a clean skill-1 lap of Valle (measured 1.22; 1.18 after T-319), so with no stop a reference driver reaches the cliff at `cliffShare` of the race distance at any lap count from 2 to 5. Races shorter than `minLaps` (2) and qualifying have no wear. Wear is always on in a race: there is no setting for it.
 
 Every car (player and AI) holds `car.tyres` (main.js sets it per session; `createPlayerCar` starts with `null`, meaning grip 1 and no wear). `car.update` reads `grip` and applies it: the curve push is divided by `grip` (corner speed at the slide limit scales with grip), brake decel is multiplied by `grip`, and throttle accel by `traction = grip + (1 - grip) * min(1, speed / tractionSpeed)`. Top speed is unchanged. The AI multiplies its corner caps and its planned brake share by its grip (quantized to 0.005) and divides its centrifugal feed-forward by it.
+
+T-319 recheck (corner grip limit, good human at `gripSpeed * 1.03` with full braking): pit loss 19.9 s; lap loss at wear 0.5 / 0.8 / 1: 1.35 / 10.8 / 21.1 s. 3 laps: no stop 210.4 s, best one stop (end of lap 2) 211.3 s. 2 laps: no stop wins by 6.1 s. 5 laps: one stop (lap 2 or 3) wins by 13.2 s. Tyre values unchanged but `refLoad`.
 
 Grip is steep on purpose. Corner speed is linear in grip here, and a stop costs about 19.7 s; for worn tyres to cost about what a stop does on 3 laps, dead tyres must lose about 20 s a lap (T-601 sim, good-driver reference: grip 0.88 costs 5.3 s a lap; wear 0.5 / 0.8 / 1 cost 1.4 / 11.5 / 22.4 s). Result on 3 laps: no stop 214.7 s, best one stop 215.6 s. 2 laps: no stop wins by 6.4 s. 5 laps: one stop wins by 12 s.
 
@@ -586,7 +601,7 @@ Steering is a drag thumb: a touch that **starts** inside `steer` owns steering u
 
 Touch UI helpers (T-205), all pure except the draw functions: `ui/touchOverlay.js` exports `drawTouchOverlay(ctx, layout, theme, state)`, `drawBackButton(ctx, viewport, theme)`, `touchBackRect(viewport)`, `pointInRect(rect, x, y)`. `ui/title.js` exports `menuRowRects`, `titleRowRects(viewport, menu)`, `rowIndexAt(rects, x, y)`; `drawMenuPanel` draws from `menuRowRects` so hit rects match. `ui/settings.js` exports `settingsRowRects(viewport, menu)` and `settingsTap(viewport, menu, point)` returning `{ index, delta, back }`. `controlsRows('touch')` lists the touch controls.
 
-Best-lap ghost (T-603): `game/ghost.js` is pure logic. `createRecorder(config, lengthM)` has `start()`, `sample(t, z, x, steer, open)` (keeps one sample per `1/CONFIG.ghost.hz`) and `lap()` -> `{ samples, hz, lapS, lengthM }`, where `samples` is a flat array of z (wrapped), x, steer, open per sample. `ghostAt(lap, t)` interpolates (z wraps across the lap line) and returns null past `lapS`. `encodeLap` writes `version;hz;lapS;lengthM;z,x,steer,open ...`; `decodeLap` returns null for bad data or a version other than `CONFIG.ghost.version`. `storageKey(trackId)` is `lightsout.ghost.<trackId>`. `saveIfBest(storage, trackId, lap)` stores only a strictly faster lap. main.js records while the qualifying phase is `timed` (a reset drops back to `out` and restarts the recording), saves on a timed finish, and draws the stored lap as a translucent copy of the player car (`CONFIG.ghost.alpha`) in the AI depth sort during qualifying. `?noghost=1` hides it.
+Best-lap ghost (T-603): `game/ghost.js` is pure logic. `createRecorder(config, lengthM)` has `start()`, `sample(t, z, x, steer, open)` (keeps one sample per `1/CONFIG.ghost.hz`) and `lap()` -> `{ samples, hz, lapS, lengthM }`, where `samples` is a flat array of z (wrapped), x, steer, open per sample. `ghostAt(lap, t)` interpolates (z wraps across the lap line) and returns null past `lapS`. `encodeLap` writes `version;hz;lapS;lengthM;z,x,steer,open ...`; `decodeLap` returns null for bad data or a version other than `CONFIG.ghost.version` (2 since T-319: laps stored under the old physics are dropped). `storageKey(trackId)` is `lightsout.ghost.<trackId>`. `saveIfBest(storage, trackId, lap)` stores only a strictly faster lap. main.js records while the qualifying phase is `timed` (a reset drops back to `out` and restarts the recording), saves on a timed finish, and draws the stored lap as a translucent copy of the player car (`CONFIG.ghost.alpha`) in the AI depth sort during qualifying. `?noghost=1` hides it.
 
 Touch HUD layout (T-208): `CONFIG.hudTouch` holds the positions used when `device === 'touch'`; keyboard and pad layouts are unchanged. `meterLayout(viewport, config, device)` puts the aero and battery meters in a column under the speed panel (right edge 72 px in, top y 100). `readoutRect(viewport, hasLap, device)` (hud/hud.js) moves the speed panel left of the pause button. The tower shows 5 rows at y 10 so it ends above the steer zone (y 140); `towerConfig()` and `lowerThirdConfig()` (hud/tower.js) merge the touch overrides, and the lower third sits at x 410, width 280, above y 470. `qualiBannerRect(viewport)` (ui/touchOverlay.js) is the qualifying banner and the touch skip target; its text reads "Tap here to skip (no time)" on touch. `tests/hud/touchHud.test.js` checks every rect against `touchLayout`.
 
@@ -674,7 +689,7 @@ meters: { pad: 16, barWidth: 150, barHeight: 10, gap: 8, flashHz: 3, labelSize: 
 tyres: { // T-601, see game/tyres.js
   cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.63, cliffShare: 0.6, minLaps: 2,
   lateralGain: 1, brakeGain: 0.5, spinSpeed: 30, spinM: 20, kerbScale: 1.5, offScale: 2,
-  refLoad: 1.22, tractionSpeed: 40, warnShare: 0.85,
+  refLoad: 1.18, tractionSpeed: 40, warnShare: 0.85, // refLoad remeasured in T-319
 },
 pit: { // T-601, see game/pit.js and the AI pit strategy
   limitKmh: 80, limiterDecel: 40, stopS: 2.5, aiStopSpreadS: 0.4,
@@ -682,6 +697,8 @@ pit: { // T-601, see game/pit.js and the AI pit strategy
   aiApproachM: 250, aiLaneHug: 0.06, debugLaneM: 200, hud: { y: 20, h: 34, size: 18, padX: 16 },
 },
 // car (T-601): pitWallMargin: 0.15, pitWallSpeedKeep: 0.85, pitWallCooldown: 0.5
+// car (T-319): cornerMargin: 0.03, slideGain: 40, scrubRate: 1.5, slideRecover: 1.5, slideWear: 10
+// road (T-319): gripBlendM: [10, 10]
 tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
 lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
 lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
@@ -704,8 +721,8 @@ input: { // extends the existing keys
   },
 },
 session: {
-  referenceLapS: 64.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it
-  runUpM: 150, rollingSpeed: 45, maxSeconds: 150,
+  referenceLapS: 63.4, aiOffsetsS: [0, 0.12, -0.08, 0.2, 0.05], // referenceLapS is the solo lap at skill 1; T-501 calibrates it, T-319 recalibrated it
+  runUpM: 150, rollingSpeed: 38, maxSeconds: 150, // rollingSpeed is under the T11 corner limit, where the run-up starts (T-319)
 },
 finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutCarTo: 0.55, carWidthRatio: 0.38 },
 settings: {
