@@ -27,6 +27,11 @@ export function deriveEvents(prev, next, playerId) {
       const behind = next.cars.find((o) => o.position === c.position + 1);
       events.push({ kind: 'overtake', title: `Up to P${c.position}`, subtitle: behind ? `Passed ${behind.name}` : 'Overtake', id: `overtake:${c.id}:${c.lap}` });
     }
+    // T-601: the player or the leader turning into the pit lane.
+    if (c.inPit && !p.inPit && (c.id === playerId || c.position === 1)) {
+      const stop = (c.pitStops ?? 0) + 1;
+      events.push({ kind: 'pit', title: c.id === playerId ? 'Box, box' : 'Leader pits', subtitle: `${c.name} · stop ${stop}`, id: `pit:${c.id}:${stop}` });
+    }
     if ((c.penalty ?? 0) > (p.penalty ?? 0)) {
       const added = c.penalty - (p.penalty ?? 0);
       events.push({ kind: 'penalty', title: 'Penalty', subtitle: `${c.name} +${added}s`, id: `penalty:${c.id}:${c.lap}` });

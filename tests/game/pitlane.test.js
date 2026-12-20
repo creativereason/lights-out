@@ -12,20 +12,21 @@ const lap = valle.length_m;
 const pit = valle.pit;
 const half = CONFIG.collisions.carWidth / 2;
 const laneMid = -(pit.offset + pit.offset + pit.width_m / CONFIG.road.roadHalfWidth) / 2;
+const [blendIn, blendOut] = pit.blend_m;
 
 describe('Valle pit lane geometry (T-601)', () => {
   it('the exit blend ends before the T1 150 m board', () => {
     const board = valle.props.find((p) => p.sprite === 'trackside/board-150' && p.at_m < 1000);
     expect(pit.exit_m).toBeLessThanOrEqual(510);
     expect(pit.exit_m).toBeLessThan(board.at_m);
-    expect(pit.limiter_m[1]).toBeLessThan(pit.exit_m - pit.blend_m);
+    expect(pit.limiter_m[1]).toBeLessThan(pit.exit_m - blendOut);
   });
 
   it('wallX covers the full-width lane, and the pit wall props cover exactly that range', () => {
     const walled = segments.filter((s) => s.pit?.wallX != null);
     expect(walled.length).toBeGreaterThan(50);
-    const first = pit.entry_m + pit.blend_m;
-    const last = pit.exit_m - pit.blend_m;
+    const first = pit.entry_m + blendIn;
+    const last = pit.exit_m - blendOut;
     expect(findSegment(segments, first + 1).pit.wallX).toBe(pit.wall_offset);
     expect(findSegment(segments, first - 1).pit.wallX).toBeUndefined();
     expect(findSegment(segments, last - 1).pit.wallX).toBe(pit.wall_offset);
@@ -64,7 +65,7 @@ describe('wall limit and lane surface (T-601)', () => {
 
   it('a car driving down the lane centre is never reset', () => {
     const car = createPlayerCar();
-    car.z = pit.entry_m + pit.blend_m + 5;
+    car.z = pit.entry_m + blendIn + 5;
     car.x = laneMid;
     car.speed = 22;
     for (let t = 0; t < 20; t += DT) {

@@ -1035,11 +1035,14 @@
   ],
   "pit": {
     "side": "left",
-    "entry_m": 3860,
+    "entry_m": 3780,
     "exit_m": 510,
     "offset": 1.6,
     "width_m": 9,
-    "blend_m": 60,
+    "blend_m": [
+      140,
+      60
+    ],
     "wall_offset": 1.38,
     "limiter_m": [
       3925,

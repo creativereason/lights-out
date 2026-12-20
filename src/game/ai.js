@@ -6,6 +6,7 @@ import { createPlayerCar, combineMods } from './car.js';
 import { createAero } from './aero.js';
 import { createBattery } from './battery.js';
 import { findSegment } from '../engine/road.js';
+import { seededRandom, hashSeed, inLimiterZone, toLimiterLine } from './pit.js';
 
 const KMH_TO_MS = 1 / 3.6;
 const MAX_TARGET_X = 0.85;
@@ -61,11 +62,28 @@ export function buildPaceMap(track, segments, config = CONFIG.ai) {
     }
     line[i] = best;
   }
-  return { corner, line };
+  return { corner, line, pit: track.pit ?? null, lap };
 }
 
 function segmentSpan(segments, lap) {
   return segments.length ? lap / segments.length : 1;
+}
+
+/**
+ * Where the pit lane is relative to segment `seg` (T-601). before: meters to the entry when outside the pit range,
+ * else null. side: -1 left, 1 right. mid: lane centre x at full width. hug: x just inside the lane's inner edge.
+ * walled: the segment has the pit wall.
+ */
+function pitTargets(pit, seg, lap) {
+  const side = pit.side === 'left' ? -1 : 1;
+  const width = pit.width_m / CONFIG.road.roadHalfWidth;
+  return {
+    side,
+    before: seg.pit ? null : wrapDistance(pit.entry_m - seg.z, lap),
+    mid: side * (pit.offset + width / 2),
+    hug: side * (pit.offset + CONFIG.pit.aiLaneHug),
+    walled: seg.pit?.wallX != null,
+  };
 }
 
 export function gridSlotToSkill(index, config = CONFIG.ai) {
@@ -126,6 +144,35 @@ export function skillPace(skill, config = CONFIG.ai) {
   return { corner, share };
 }
 
+/**
+ * Per-car pit strategy (T-601), seeded from the car id: how many laps past the tyre cliff it accepts before it
+ * stops (cliffLaps), and the earliest share of the race at which it will stop (pitAt). Higher skill accepts a little
+ * more (it manages its tyres).
+ */
+export function pitPlan(id, skill = 1, config = CONFIG.pit) {
+  const rnd = seededRandom(hashSeed(`plan:${id}`));
+  const [c0, c1] = config.aiCliffLaps;
+  const [a0, a1] = config.aiPitAt;
+  return {
+    cliffLaps: c0 + (c1 - c0) * rnd() + config.aiCliffLapsSkillGain * (skill - 1),
+    pitAt: a0 + (a1 - a0) * rnd(),
+  };
+}
+
+/**
+ * Pit decision (T-601). distance: race meters done; laps; lap: lap length; wear and rate: the car's tyres.
+ * At the reference wear rate (rate * tyres.refLoad per meter), the cliff comes after (cliffWear - wear) / that
+ * many meters. Stop when the car would run more than plan.cliffLaps past the cliff before the finish, at least
+ * aiPitMinLapsLeft laps remain, and plan.pitAt of the race is done.
+ */
+export function wantsPit({ distance, laps, lap, wear, rate }, plan, config = CONFIG.pit) {
+  const total = laps * lap;
+  const left = total - distance;
+  if (!(rate > 0) || left / lap < config.aiPitMinLapsLeft || distance / total < plan.pitAt) return false;
+  const toCliff = Math.max(0, CONFIG.tyres.cliffWear - wear) / (rate * CONFIG.tyres.refLoad);
+  return (left - toCliff) / lap > plan.cliffLaps;
+}
+
 /** Opponent car: a player car driven by synthetic input, with its own aero and battery. */
 export function createAiCar(team, gridSlot, config = CONFIG.ai) {
   const cfg = { ...CONFIG.ai, ...config };
@@ -146,6 +193,9 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
   car.targetX = 0;
   car.aero = aero;
   car.battery = battery;
+  car.pitting = false; // decided to stop this lap (T-601)
+  let plan = null;
+  let prevZ = null;
 
   car.update = function update(dt, segments, ctx = {}) {
     const pace = ctx.pace;
@@ -153,6 +203,8 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     const lap = segLen * segments.length;
     const seg = findSegment(segments, car.z);
     const idx = seg.index;
+    const pitData = pace?.pit && car.pit ? pace.pit : null;
+    const pitLane = pitData ? pitTargets(pitData, seg, lap) : null;
     const { corner: skillCorner, share: skillShare } = skillPace(car.skill, cfg);
     // Tyre grip (T-601) lowers the corner caps and the braking plan, as it lowers the car's real limits.
     // Quantized so the braking tables stay few.
@@ -174,6 +226,7 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
       if (dz > 0 && lap - dz < behindDz) behindDz = lap - dz;
       if (dz <= 0) continue;
       if (dz < aheadDz) aheadDz = dz;
+      if (Boolean(other.inPit) !== Boolean(car.inPit)) continue; // the pit wall is between us (T-601)
       if (dz < cfg.overtakeGapM && Math.abs(other.x - car.x) < crit && dz < blockerDz) {
         blocker = other;
         blockerDz = dz;
@@ -189,9 +242,29 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
     } else {
       side = 0;
     }
+    // Pit strategy (T-601): decide once per lap, aiDecideM before the entry.
+    if (pitData && ctx.race && car.tyres) {
+      const decideZ = pitData.entry_m - CONFIG.pit.aiDecideM;
+      const step = prevZ == null ? 0 : wrapDistance(car.z - prevZ, lap);
+      if (prevZ != null && step < lap / 2 && wrapDistance(decideZ - prevZ, lap) <= step && !car.pitting && car.pit.phase === 'out') {
+        plan ??= pitPlan(car.id, car.skill);
+        const distance = ctx.race.distance(car.id);
+        if (distance != null) car.pitting = wantsPit({ distance, laps: ctx.race.laps, lap, wear: car.tyres.state().wear, rate: car.tyres.rate }, plan);
+      }
+    }
+    prevZ = car.z;
+    let pitTarget = null;
+    if (pitLane) {
+      const phase = car.pit.phase;
+      if (car.pitting && phase === 'served') car.pitting = false;
+      if (car.pitting && pitLane.walled && !car.inPit) car.pitting = false; // missed the entry: race on
+      if (car.pitting && pitLane.before != null && pitLane.before <= CONFIG.pit.aiApproachM) pitTarget = pitLane.side * MAX_TARGET_X;
+      else if ((car.pitting || phase === 'stopped') && pitLane.before == null) pitTarget = pitLane.mid;
+      else if (phase === 'served' && pitLane.before == null && pitLane.walled) pitTarget = pitLane.hug;
+    }
     const maxStep = cfg.shiftRate * dt;
-    offset += Math.min(maxStep, Math.max(-maxStep, wanted - offset));
-    const targetX = Math.min(MAX_TARGET_X, Math.max(-MAX_TARGET_X, lineX + offset));
+    offset += Math.min(maxStep, Math.max(-maxStep, (pitTarget == null ? wanted : 0) - offset));
+    const targetX = pitTarget ?? Math.min(MAX_TARGET_X, Math.max(-MAX_TARGET_X, lineX + offset));
     car.targetX = targetX;
 
     // Speed target: no cap of its own; the car's top speed limits it. Plan braking for every corner
@@ -209,6 +282,13 @@ export function createAiCar(team, gridSlot, config = CONFIG.ai) {
         if (distance < toCorner) toCorner = distance;
         target = Math.min(target, brakeFromSpeed(cap * cornerScale, distance, share, carCfg));
       }
+    }
+
+    // Pit limiter (T-601): brake to the limit by the entry line, then hold it in the lane.
+    if (pitData && (car.pitting || car.pit.phase === 'stopped' || (car.pit.phase === 'served' && car.inPit))) {
+      const limit = CONFIG.pit.limitKmh / 3.6;
+      if (car.inPit && inLimiterZone(car.z, { pit: pitData, length_m: lap })) target = Math.min(target, limit);
+      else if (car.pitting) target = Math.min(target, brakeFromSpeed(limit, toLimiterLine(car.z, { pit: pitData, length_m: lap }), share, carCfg));
     }
 
     let throttle = 0;

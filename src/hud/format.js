@@ -38,6 +38,7 @@ export function towerRows(raceState, playerId, config = CONFIG.tower) {
       isPlayer: c.id === playerId,
       gap: i === 0 ? '' : formatGap(c.gapAhead),
       lapText: i === 0 ? `Lap ${c.lap}/${raceState.laps}` : '',
+      pit: Boolean(c.inPit), // T-601: PIT tag while in the lane
     };
   });
 }

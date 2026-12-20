@@ -229,7 +229,7 @@ export const CONFIG = {
   tyres: {
     // grip 1 new, gripAtCliff at the cliff, minGrip at wear 1. Corner speed scales with grip, so these are steep on
     // purpose: on 3 laps, worn tyres must cost about what a pit stop does (T-601 sim, see docs/ARCHITECTURE.md).
-    cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.65,
+    cliffWear: 0.7, gripAtCliff: 0.95, minGrip: 0.63,
     cliffShare: 0.6, // with no stop, reference driving reaches the cliff at this share of the race distance
     minLaps: 2, // shorter races: wear off
     lateralGain: 1, brakeGain: 0.5, // extra wear per meter for cornering load (share of the steer limit) and brake
@@ -238,6 +238,19 @@ export const CONFIG = {
     refLoad: 1.22, // mean load over a clean reference lap (measured), so the rate hits the cliff at cliffShare
     tractionSpeed: 40, // m/s; below it, throttle traction falls toward grip (at a standstill, accel * grip)
     warnShare: 0.85, // HUD: the meter turns warn at this share of cliffWear
+  },
+  // Pit stop (T-601), game/pit.js and the AI strategy in game/ai.js. Stops are optional: no rule requires one.
+  pit: {
+    limitKmh: 80, limiterDecel: 40, // lane speed limit between the limiter lines, and how fast it pulls a car down (m/s^2)
+    stopS: 2.5, aiStopSpreadS: 0.4, // seconds held at the box; AI stops vary by up to +-aiStopSpreadS (seeded)
+    // AI strategy, decided once per lap aiDecideM before pit.entry_m: stop if, at the reference wear rate, the car
+    // would run more than its cliffLaps past the tyre cliff before the finish, at least aiPitMinLapsLeft laps remain,
+    // and at least pitAt of the race is done. cliffLaps and pitAt are seeded per car from these ranges.
+    aiDecideM: 450, aiPitMinLapsLeft: 1, aiCliffLaps: [0.9, 1.5], aiPitAt: [0.2, 0.55], aiCliffLapsSkillGain: 2,
+    aiApproachM: 250, // meters before the entry where a pitting AI moves to the pit side of the track
+    aiLaneHug: 0.06, // half-widths inside the lane's inner edge the AI aims for after its stop, ready to rejoin
+    debugLaneM: 200, // ?pit=1 puts the player here in the lane
+    hud: { y: 20, h: 34, size: 18, padX: 16 }, // PIT LIMITER / PIT STOP label, top centre, canvas px
   },
   battery: {
     startCharge: 0.5, harvestPerSecond: 0.25, harvestRefSpeed: 60, drainPerSecond: 0.2, minToBoost: 0.02, lowWarn: 0.15,

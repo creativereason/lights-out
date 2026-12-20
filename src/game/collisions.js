@@ -36,6 +36,14 @@ function trySpin(car, cfg) {
   return true;
 }
 
+/** True when a pit wall (segment.pit.wallX, T-601) stands between the two cars. */
+function acrossPitWall(a, b, segments) {
+  const pit = findSegment(segments, a.z)?.pit;
+  if (!pit || pit.wallX == null) return false;
+  const s = pit.side === 'left' ? -1 : 1;
+  return (a.x * s > pit.wallX) !== (b.x * s > pit.wallX);
+}
+
 /** Resolve car-car and car-prop hits for this step. Returns one event per hit. */
 export function resolveCollisions(cars, segments, dt, config = CONFIG.collisions) {
   const cfg = { ...CONFIG.collisions, ...config };
@@ -58,6 +66,9 @@ export function resolveCollisions(cars, segments, dt, config = CONFIG.collisions
       const a = cars[i];
       const b = cars[j];
       if (!carsOverlap(a, b, lap, cfg)) continue;
+      // T-601: no contact through the pit wall, and none in the lane (cars there ghost, so a car held at its box
+      // never blocks the lane).
+      if (a.inPit || b.inPit || acrossPitWall(a, b, segments)) continue;
       const dz = wrapDz(b.z - a.z, lap);
       const [rear, front] = dz >= 0 ? [a, b] : [b, a];
       const gap = Math.abs(dz);

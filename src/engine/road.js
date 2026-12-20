@@ -81,7 +81,7 @@ function smooth(t) {
 /**
  * Resolve track.pit onto segment.pit = { side, inner, outer, outerEnd, wallX? } (T-314, T-601), in road half-widths.
  * inner is fixed; outer (at the segment start) and outerEnd (at its end) blend from inner to
- * inner + width over blend_m at the entry and the exit. The range wraps the lap. A segment is in range
+ * inner + width over blend_m at the entry and the exit (blend_m may be [entry, exit], T-601). The range wraps the lap. A segment is in range
  * when its midpoint is. The run-off on that side becomes asphalt over the whole range, blends included,
  * so the entry and exit roads drive as asphalt (T-315, T-601).
  * wallX (from pit.wall_offset) is set only over the full-width part: the pit wall line no car may cross.
@@ -95,9 +95,13 @@ function applyPit(segments, track, cfg, segLen) {
   if (!(len > 0)) return;
   const inner = pit.offset;
   const width = pit.width_m / cfg.roadHalfWidth;
-  const blend = Math.min(pit.blend_m ?? 0, len / 2);
+  // blend_m: one length for both ends, or [entry, exit] (T-601).
+  const [b0, b1] = Array.isArray(pit.blend_m) ? pit.blend_m : [pit.blend_m ?? 0, pit.blend_m ?? 0];
+  const blendIn = Math.min(b0, len / 2);
+  const blendOut = Math.min(b1, len / 2);
   const along = (z) => wrap(z - pit.entry_m, lap); // meters past the entry
-  const share = (u) => (u < 0 || u > len ? 0 : blend > 0 ? smooth(Math.min(u, len - u) / blend) : 1);
+  const ramp = (d, b) => (b > 0 ? smooth(d / b) : 1);
+  const share = (u) => (u < 0 || u > len ? 0 : Math.min(ramp(u, blendIn), ramp(len - u, blendOut)));
   const limits = (pit.limiter_m ?? []).map((m) => wrap(m, lap));
 
   for (const seg of segments) {
