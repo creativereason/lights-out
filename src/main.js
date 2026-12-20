@@ -401,6 +401,14 @@ function stepRace(dt, ctrl) {
   afterRaceUpdate();
 }
 
+// Enter on the finish: end the sequence and run the rest of the field to the flag at once, so the
+// results show now instead of after the last car (up to finishTimeoutS later).
+function skipFinish(dt, ctrl) {
+  finish.skip();
+  const maxSteps = Math.ceil(CONFIG.race.finishTimeoutS / dt) + 1;
+  for (let i = 0; i < maxSteps && !raceIsOver(); i++) stepRace(dt, ctrl);
+}
+
 // Advance the weekend one fixed step. `confirm` is a fresh Enter press.
 function tick(dt, ctrl, confirm) {
   switch (screenName()) {
@@ -414,7 +422,7 @@ function tick(dt, ctrl, confirm) {
       stepRace(dt, ctrl);
       break;
     case 'finish':
-      if (confirm) finish.skip();
+      if (confirm) skipFinish(dt, ctrl);
       stepRace(dt, ctrl);
       finish.update(dt);
       if (finish.state().phase === 'done' && raceIsOver()) {
@@ -710,7 +718,8 @@ function drawBroadcastHud() {
   }
   if (screenName() === 'quali') drawQualiBanner();
   const touchDevice = input.state.device === 'touch';
-  if (screenName() === 'finish' || screenName() === 'results') drawHintLine(touchDevice ? CONFIG.weekend.hintTouchSkip : 'Enter to skip');
+  if (screenName() === 'finish') drawHintLine(touchDevice ? CONFIG.weekend.hintTouchSkip : 'Enter to skip');
+  else if (screenName() === 'results') { /* the results card carries its own hint */ }
   else if (!touchDevice) drawHintLine(controlsHint() + ' · C controls');
   else {
     const a = touchHintAlpha(touchHintT);
