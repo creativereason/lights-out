@@ -7,6 +7,9 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 **Done (pushed)**
 - T-601: tyre wear always on (from 2 laps; off in qualifying), optional pit stop with an 80 km/h limiter and an automatic 2.5 s stop at the team box, AI strategy, tyre meter, PIT tags. Pit lane fixes: exit before T1 braking, gantry legs on the pit wall line, lane no longer resets the car, solid pit wall.
 
+- Finish skip fix: Enter on the finish runs the field to the flag and shows results at once (was waiting up to `finishTimeoutS`).
+- T-320 sound variation merged (status `review`, not listened to).
+
 **Next**
 - Brian: play a 3- and 5-lap race; judge the tyre cliff (grip 0.63 dead, `CONFIG.tyres.minGrip`) and the pit entry from the T11 exit (`pit.entry_m` 3780, `blend_m` [140, 60]).
 - Brian: listen to T-602; phone check T-206; then decide T-207 and the T-604 circuit 2 design.
