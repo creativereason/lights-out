@@ -358,8 +358,44 @@ export const CONFIG = {
     },
     wind: { gain: 0.35, openGain: 0.1, cutoffMinHz: 300, cutoffMaxHz: 3500, q: 0.7 }, // rises with (speed/max)^2
     crowd: {
-      gain: 0.3, bandHz: 900, q: 0.8, nearM: 40, farM: 260, // full level inside nearM, silent past farM
+      gain: 0.55, bandHz: 900, q: 0.8, // T-321: louder bed
+      nearM: 60, midM: 210, farM: 400, midLevel: 0.25, nearPower: 1.5, farPower: 2, // full inside nearM, silent past farM, steep rise over the last 150 m (midM to nearM)
       swellSeconds: 2.5, swellMin: 0.55, // new random swell target every swellSeconds, from swellMin to 1
+    },
+    // T-321 crowd life: cheers, air horns and claps over the bed, plus event cheers and the end-of-race celebration.
+    // One persistent graph, per-frame envelopes in JS: no node is created per burst. Not listened to yet: tune by ear.
+    crowdLife: {
+      gain: 0.7, // master for the layer, multiplies `volume`
+      fadeSeconds: 0.25, paramSeconds: 0.05,
+      pan: 0.8, // stand side -> -1..1, scaled by the crowd level
+      // Random swells: band-passed noise through two formants that glide (vowel-like "aah" to "ooh").
+      cheerMinGapS: 2.5, cheerMaxGapS: 7, // gap between swells at level 1 and level 0.3; scaled by 1/level
+      cheerMinS: 0.6, cheerMaxS: 1.5, cheerGain: 0.8,
+      formant1Hz: [600, 880], formant2Hz: [1100, 1700], formantQ: 4.5, // glide from the first to the second value over a swell
+      attackFrac: 0.3, // share of a swell spent rising
+      // Air horns: two detuned saws, occasional, more with the crowd level.
+      hornHz: 466, hornDetune: 1.012, hornGain: 0.16, hornMinS: 0.35, hornMaxS: 0.9, hornPerMinute: 5, hornCutoffHz: 1800,
+      // Claps: short noise ticks, a few seconds at a time.
+      clapHz: [2, 3], clapBurstS: [2, 4.5], clapRestS: [3, 8], clapGain: 0.5, clapBandHz: [1400, 3000], clapDecay: 0.025,
+      levelMin: 0.12, // below this crowd level the life layer stays quiet
+      eventMinGapS: 0.5, // min gap between event cheers
+      // Event cheers: strength 0..1 multiplies cheerGain; longer for bigger ones.
+      events: { go: { strength: 0.9, seconds: 1.6 }, overtake: { strength: 0.8, seconds: 1.3 }, finish: { strength: 1, seconds: 2.2 } },
+      overtakeCrowdMin: 0.3, // overtake cheers only near a stand
+      // After the flag. roar = sustained noise level, claps per second, life = how busy the swells and horns are (0..1).
+      celebrations: {
+        roar: { roar: 0.75, clapHz: 9, life: 1, horns: true },
+        applause: { roar: 0.3, clapHz: 8, life: 0.7, horns: false },
+        polite: { roar: 0.1, clapHz: 6, life: 0.35, horns: false },
+      },
+    },
+    // T-321 victory music. Original tune (src/audio/music.js). Gains multiply `volume`.
+    music: {
+      gain: 0.5, fadeSeconds: 0.25, stopFadeSeconds: 1.2, lookaheadS: 0.1,
+      leadGain: 0.34, leadDetune: 1.004, bassGain: 0.5, kickGain: 0.7, snareGain: 0.4, hatGain: 0.12,
+      leadCutoffHz: 3600, bassCutoffHz: 700, drumLowCutHz: 1400, hatHz: 7000,
+      podiumGain: 0.6, // P2 and P3 fanfare, quieter than a win
+      loopLead: 0.04, // seconds after the fanfare ends before the loop starts (a breath)
     },
     // T-320 sound variation. Everything below multiplies or adds to the T-602 bed. Not listened to yet: tune by ear.
     engineLife: {

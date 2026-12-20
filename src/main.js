@@ -22,7 +22,9 @@ import { deriveEvents } from './hud/events.js';
 import { createLowerThirds } from './hud/lowerthirds.js';
 import { createStartSound } from './audio/startSound.js';
 import { createImpactSound } from './audio/impactSound.js';
-import { createEngineSound, crowdLevel, nearestSpriteDistances } from './audio/engineSound.js';
+import { createEngineSound, crowdLevel, nearestSpriteTable } from './audio/engineSound.js';
+import { createCrowdSound } from './audio/crowdSound.js';
+import { createMusic, celebrationFor } from './audio/music.js';
 import { createRoadSound, crestFor, slopeOf, nearestCar } from './audio/roadSound.js';
 import { sharedAudioContext } from './audio/audioContext.js';
 import { createStart } from './game/start.js';
@@ -113,12 +115,37 @@ const startSound = createStartSound(CONFIG.audio, audioContext);
 const impactSound = createImpactSound(CONFIG.audio, audioContext);
 const engineSound = createEngineSound(CONFIG.audio, audioContext);
 const roadSound = createRoadSound(CONFIG.audio, audioContext); // road texture, crests, passing-car voice (T-320)
-const grandstandDistance = nearestSpriteDistances(segments, segLen); // per segment, computed once (T-602)
+const crowdSound = createCrowdSound(CONFIG.audio, audioContext); // swells, horns, claps, event cheers, finish roar (T-321)
+const music = createMusic(CONFIG.audio, audioContext); // victory fanfare and tune (T-321)
+const grandstands = nearestSpriteTable(segments, segLen); // per segment: distance and side of the nearest stand, computed once (T-602, T-321)
+const grandstandDistance = grandstands.distance;
+let prevStartPhase = 'idle';
 function applySound() {
   startSound.setMuted(!settings.sound);
   impactSound.setMuted(!settings.sound);
   engineSound.setMuted(!settings.sound);
   roadSound.setMuted(!settings.sound);
+  crowdSound.setMuted(!settings.sound);
+  music.setMuted(!settings.sound);
+}
+
+// T-321: crowd level and stand side at the player, from the per-segment table.
+function crowdAtPlayer() {
+  const i = findSegment(segments, car.z).index;
+  return { level: crowdLevel(grandstandDistance[i]), side: grandstands.side[i] };
+}
+
+// T-321: the finish line. Cheer, then a roar and a tune for a win, applause for the rest.
+function startCelebration(position) {
+  const c = celebrationFor(position);
+  if (c.cheer) crowdSound.cheer('finish');
+  crowdSound.setCelebration(c.crowd);
+  if (c.music) music.play(c.music);
+}
+
+function stopCelebration() {
+  crowdSound.setCelebration(null);
+  music.stop();
 }
 // Once per rendered frame. Sound runs in quali and race only; pause, title, finish and results fade it out.
 function updateEngineSound() {
@@ -147,10 +174,13 @@ function updateEngineSound() {
     throttle: input.state.throttle,
     boost: input.state.boost,
     open: Boolean(aeroOpen),
-    crowd: crowdLevel(grandstandDistance[findSegment(segments, car.z).index]),
+    crowd: crowdAtPlayer().level,
     duck: phase === 'lights' || phase === 'hold',
     active,
   });
+  const near = crowdAtPlayer();
+  crowdSound.update({ active, paused: overlay !== null, crowd: near.level, side: near.side });
+  music.update({ paused: overlay !== null });
 }
 applySound();
 const weekend = createWeekend(teams.teams);
@@ -205,6 +235,7 @@ function playerBattery() {
 }
 
 function resetSession() {
+  stopCelebration();
   aero = createAero();
   battery = createBattery();
   prevRace = null;
@@ -335,6 +366,7 @@ function afterRaceUpdate() {
   }
   if (screenName() === 'race' && rs.phase === 'over') {
     finish.start(playerRow().position);
+    startCelebration(playerRow().position);
     screens.send('raceOver');
   }
 }
@@ -402,6 +434,8 @@ function stepRace(dt, ctrl) {
     race.addPenalty(car.id, st.penalty);
   }
   startSound.update(st);
+  if (racing && go && prevStartPhase !== 'go') crowdSound.cheer('go'); // lights out
+  prevStartPhase = st.phase;
 
   let live;
   if (racing && go) live = { ...ctrl, throttle: dbgBoost ? 1 : ctrl.throttle, aero: ctrl.aero || dbgAero, boost: ctrl.boost || dbgBoost };
@@ -413,7 +447,13 @@ function stepRace(dt, ctrl) {
   for (const c of allCars) positions[c.id] = { z: c.z, speed: c.speed, inPit: c.inPit, pitStops: c.pit?.stops ?? 0 };
   race.update(dt, positions);
   const rs = race.state();
-  for (const ev of deriveEvents(prevRace, rs, car.id)) lowerThirds.push(ev);
+  for (const ev of deriveEvents(prevRace, rs, car.id)) {
+    lowerThirds.push(ev);
+    if (ev.kind === 'overtake') {
+      const near = crowdAtPlayer();
+      if (near.level > CONFIG.audio.crowdLife.overtakeCrowdMin) crowdSound.cheer('overtake', near.side * 0.6);
+    }
+  }
   prevRace = rs;
   lowerThirds.update(dt);
   afterRaceUpdate();
@@ -585,6 +625,7 @@ function update(dt) {
   const confirm = input.pressed('confirm') || confirmTap || bannerTap;
   if (screen === 'finish' && input.pressed('back')) finish.skip();
   if (screen === 'results' && (input.pressed('back') || backTap)) {
+    stopCelebration();
     screens.send('toTitle');
     return;
   }
@@ -598,6 +639,8 @@ const unlockAudio = () => {
   impactSound.unlock();
   engineSound.unlock();
   roadSound.unlock();
+  crowdSound.unlock();
+  music.unlock();
 };
 window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pointerdown', unlockAudio);
