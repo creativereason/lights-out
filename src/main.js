@@ -27,6 +27,9 @@ import { createCrowdSound } from './audio/crowdSound.js';
 import { createMusic, celebrationFor } from './audio/music.js';
 import { createRoadSound, crestFor, slopeOf, nearestCar } from './audio/roadSound.js';
 import { sharedAudioContext } from './audio/audioContext.js';
+import { createSquealSound } from './audio/squealSound.js';
+import { brakeCue } from './game/brakeCue.js';
+import { drawBrakeCue, cueAlpha } from './hud/brakeCue.js';
 import { createStart } from './game/start.js';
 import { placeProps } from './game/props.js';
 import { drawSideOn } from './engine/sideOn.js';
@@ -83,9 +86,13 @@ const dbgNoGhost = params.get('noghost') === '1';
 const dbgAero = params.get('aero') === '1';
 const dbgBoost = params.get('boost') === '1';
 const dbgWear = params.has('wear') ? parseFloat(params.get('wear')) : null;
+const dbgSlide = params.has('slide') ? parseFloat(params.get('slide')) : null; // T-322: hold car.slide for the slide cues (visual and audio only)
+const dbgSpeed = params.has('speed') ? parseFloat(params.get('speed')) / 3.6 : null; // T-322: start speed in km/h, with ?z=
+const dbgHold = params.get('hold') === '1' && params.has('z'); // T-322: pin the player at ?z= (and ?speed=) for HUD screenshots
+const dbgPin = { z: null, x: 0, speed: 0 };
 
 // Any debug parameter bypasses the title screen. ?title=1 forces it.
-const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze', 'wear', 'pit'];
+const DEBUG_KEYS = ['stage', 'skipq', 'ff', 'go', 'z', 'auto', 'qff', 'noghost', 'aero', 'boost', 'freeze', 'wear', 'pit', 'slide', 'speed'];
 const bypassTitle = DEBUG_KEYS.some((k) => params.has(k)) && params.get('title') !== '1';
 const initialScreen = !bypassTitle ? 'title' : dbgStage === 'grid' ? 'grid' : dbgRace ? 'race' : 'quali';
 const screens = createScreens(initialScreen);
@@ -117,6 +124,7 @@ const engineSound = createEngineSound(CONFIG.audio, audioContext);
 const roadSound = createRoadSound(CONFIG.audio, audioContext); // road texture, crests, passing-car voice (T-320)
 const crowdSound = createCrowdSound(CONFIG.audio, audioContext); // swells, horns, claps, event cheers, finish roar (T-321)
 const music = createMusic(CONFIG.audio, audioContext); // victory fanfare and tune (T-321)
+const squealSound = createSquealSound(CONFIG.audio, audioContext); // tyre squeal and the brake cue beep (T-322)
 const grandstands = nearestSpriteTable(segments, segLen); // per segment: distance and side of the nearest stand, computed once (T-602, T-321)
 const grandstandDistance = grandstands.distance;
 let prevStartPhase = 'idle';
@@ -127,6 +135,7 @@ function applySound() {
   roadSound.setMuted(!settings.sound);
   crowdSound.setMuted(!settings.sound);
   music.setMuted(!settings.sound);
+  squealSound.setMuted(!settings.sound);
 }
 
 // T-321: crowd level and stand side at the player, from the per-segment table.
@@ -178,6 +187,7 @@ function updateEngineSound() {
     duck: phase === 'lights' || phase === 'hold',
     active,
   });
+  squealSound.update({ active, slide: car.slide, speed: car.speed, surface: car.surface }); // T-322
   const near = crowdAtPlayer();
   crowdSound.update({ active, paused: overlay !== null, crowd: near.level, side: near.side });
   music.update({ paused: overlay !== null });
@@ -396,6 +406,15 @@ function driveCars(dt, live, go) {
   for (const c of allCars) c.z = wrapLap(c.z);
   pitLane?.update(allCars, dt); // limiter, box stop, fresh tyres (T-601)
   backdrop.update(segment.curve * (car.speed * dt) / CONFIG.road.segmentLength);
+  if (dbgHold && dbgPin.z != null) {
+    car.z = dbgPin.z;
+    car.x = dbgPin.x;
+    car.speed = dbgPin.speed;
+  }
+  if (dbgSlide != null) {
+    car.slide = dbgSlide;
+    car.sliding = dbgSlide > 0;
+  }
   syncCamera();
 }
 
@@ -641,6 +660,7 @@ const unlockAudio = () => {
   roadSound.unlock();
   crowdSound.unlock();
   music.unlock();
+  squealSound.unlock();
 };
 window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pointerdown', unlockAudio);
@@ -749,6 +769,21 @@ function pitLabel() {
   return p.limiter ? 'PIT LIMITER' : null;
 }
 
+// T-322 approach brake cue: computed once per rendered frame for the player, faded in and out, a beep on 'brake'.
+const brakeHud = { cue: null, alpha: 0, state: 'none', at: null };
+function updateBrakeCue() {
+  const dt = brakeHud.at == null ? 0 : Math.min(0.1, Math.max(0, nowS - brakeHud.at));
+  brakeHud.at = nowS;
+  const screen = screenName();
+  const driving = (screen === 'quali' || (screen === 'race' && start.state().phase === 'go')) && overlayName() === null;
+  const cue = settings.brakeHints && driving && !car.inPit ? brakeCue({ z: car.z, speed: car.speed }, segments, car.tyres ? car.tyres.state().grip : 1) : null;
+  const state = cue?.state ?? 'none';
+  if (state === 'brake' && (brakeHud.state === 'none' || brakeHud.state === 'info')) squealSound.beep();
+  brakeHud.state = state;
+  brakeHud.alpha = cueAlpha(brakeHud.alpha, cue, dt);
+  if (cue && cue.state !== 'none') brakeHud.cue = cue; // the last corner stays on the chip while it fades out
+}
+
 function drawBroadcastHud() {
   const rs = race ? race.state() : null;
   const me = rs?.cars.find((c) => c.isPlayer);
@@ -761,6 +796,7 @@ function drawBroadcastHud() {
     aero: playerAero().state(),
     battery: playerBattery().state(),
     tyres: car.tyres ? car.tyres.state() : null,
+    sliding: car.sliding,
     pitLabel: pitLabel(),
     device: input.state.device ?? 'keyboard',
     lowerThird: racing ? lowerThirds.current() : null,
@@ -776,8 +812,12 @@ function drawBroadcastHud() {
     drawText([`Reaction ${st.reaction.toFixed(2)}s`], viewport.width / 2, 86, lh, 'center');
   }
   if (screenName() === 'race' && st.jumpStart) {
-    drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, 108, lh, 'center');
+    // Below the brake cue chip (T-322).
+    const below = CONFIG.brakeCue.hud.y + CONFIG.brakeCue.hud.h + 6;
+    drawText([`Jump start  +${st.penalty}s penalty`], viewport.width / 2, below, lh, 'center');
   }
+  updateBrakeCue();
+  drawBrakeCue(ctx, viewport, BROADCAST, brakeHud.cue, brakeHud.alpha, nowS);
   if (screenName() === 'quali') drawQualiBanner();
   const touchDevice = input.state.device === 'touch';
   if (screenName() === 'finish') drawHintLine(touchDevice ? CONFIG.weekend.hintTouchSkip : 'Enter to skip');
@@ -818,6 +858,69 @@ function drawCarSprite(frame, spot, color, flip) {
   const height = (pixelsPerMeter * CONFIG.car.spriteWidth) / CONFIG.car.spriteAspect;
   const y = spot.screenY + height * CONFIG.car.groundLineOffsetRatio;
   drawSprite(ctx, frame, { x: spot.screenX, y, height, color, flip });
+}
+
+// T-322: a light sideways shake of the player sprite while sliding.
+function shaken(spot) {
+  if (!car.sliding) return spot;
+  const fx = CONFIG.slideFx;
+  const level = Math.max(fx.minShare, Math.min(1, car.slide / fx.fullOver));
+  return { ...spot, screenX: spot.screenX + fx.shakePx * level * Math.sin(2 * Math.PI * fx.shakeHz * nowS) };
+}
+
+// T-322: tyre smoke at the rear wheels above slideFx.smokeOver. A fixed pool; nothing is allocated per frame.
+const smoke = Array.from({ length: CONFIG.slideFx.smokeCount }, () => ({ age: 0, life: 0, x: 0, y: 0, vx: 0, vy: 0 }));
+const smokeClock = { at: null, owed: 0, side: 1 };
+function updateSmoke() {
+  const fx = CONFIG.slideFx;
+  const dt = smokeClock.at == null ? 0 : Math.min(0.1, Math.max(0, nowS - smokeClock.at));
+  smokeClock.at = nowS;
+  for (const p of smoke) {
+    if (p.life <= 0) continue;
+    p.age += dt;
+    if (p.age >= p.life) p.life = 0;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  const screen = screenName();
+  const live = (screen === 'quali' || screen === 'race' || screen === 'finish') && overlayName() === null;
+  if (!live || !(car.slide >= fx.smokeOver) || car.surface === 'grass' || car.surface === 'gravel') {
+    smokeClock.owed = 0;
+    return;
+  }
+  smokeClock.owed += fx.smokeRate * Math.min(1, car.slide / (2 * fx.smokeOver)) * dt;
+  for (const p of smoke) {
+    if (smokeClock.owed < 1) break;
+    if (p.life > 0) continue;
+    smokeClock.owed -= 1;
+    smokeClock.side = -smokeClock.side;
+    p.age = 0;
+    p.life = fx.smokeLifeS * (0.7 + 0.6 * Math.random());
+    p.x = smokeClock.side * fx.wheelX;
+    p.y = 0;
+    p.vx = smokeClock.side * fx.smokeSpread * Math.random();
+    p.vy = -fx.smokeRise * (0.6 + 0.8 * Math.random());
+  }
+  smokeClock.owed = Math.min(smokeClock.owed, 1);
+}
+
+function drawSmoke(spot) {
+  const fx = CONFIG.slideFx;
+  const pixelsPerMeter = spot.scale * (viewport.width / 2);
+  const height = (pixelsPerMeter * CONFIG.car.spriteWidth) / CONFIG.car.spriteAspect;
+  const width = height * CONFIG.car.spriteAspect;
+  ctx.save();
+  ctx.fillStyle = fx.smokeColor;
+  for (const p of smoke) {
+    if (p.life <= 0) continue;
+    const t = p.age / p.life;
+    const r = (fx.smokeSize[0] + (fx.smokeSize[1] - fx.smokeSize[0]) * t) * height;
+    ctx.globalAlpha = fx.smokeAlpha * (1 - t) * (1 - t);
+    ctx.beginPath();
+    ctx.arc(spot.screenX + p.x * width, spot.screenY + p.y * height - r * 0.5, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 const sceneByIndex = new Map(); // reused each frame to avoid allocating a Map and array per frame
@@ -906,7 +1009,8 @@ function drawScene(projected) {
       if (!spot) continue;
       if (car.spin > 0 && Math.floor(car.spin * 10) % 2 === 0) continue;
       const frame = spriteForSteer(car.steer, playerAero().state().open);
-      drawCarSprite(frame.name, spot, playerTeam.color, frame.flip);
+      drawCarSprite(frame.name, shaken(spot), playerTeam.color, frame.flip);
+      drawSmoke(spot);
     }
   }
 }
@@ -975,6 +1079,7 @@ function drawPerf() {
 
 function render() {
   updateEngineSound();
+  updateSmoke();
   if (!perfOn) return renderFrame();
   const t0 = performance.now();
   renderFrame();
@@ -1092,6 +1197,8 @@ function applyDebug() {
     for (let i = 0; i < 2000 && start.state().phase !== 'go'; i++) tick(stepS, none, false);
   }
   if (dbgPit != null && pitLane) placeInPit(dbgPit, stepS, none);
+  if (dbgSpeed != null) car.speed = dbgSpeed; // after the start: the grid holds the car until lights out
+  if (dbgHold) Object.assign(dbgPin, { z: car.z, x: car.x, speed: car.speed });
   if (['flag', 'cut', 'parc', 'results'].includes(dbgStage)) {
     // Run the race on autopilot until the player finishes, then land in the requested finish phase.
     const maxSteps = Math.round(w.debugMaxRaceS / stepS);

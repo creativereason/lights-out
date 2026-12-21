@@ -162,6 +162,30 @@ Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` sc
 So carrying speed in never pays: the scrub takes the car under the limit by about twice the peak overspeed (the braking it skipped). Sims (T-322): a bot braking each corner to limit x 1.05 / 1.1 / 1.15 loses 0.2 / 0.9 / 2.3 s a lap, x 1.2 leaves the track; with full lock 5% over holds the line everywhere, 10% runs at most 0.1 half-widths wide, 20 to 25% leaves the track in T1, T4 and T11 (T7, the slow hairpin, from about 30%).
 - Rejoining the kerb or track clears `leftZ`, `offTime` and `gravelTime` with no hold and no speed loss. A reset (timer or wall) puts the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, and sets `hold = offRoadHold`. `hold` pins speed at 0 only while the car is on the track or kerb. The player and the AI share `updateOffTrack`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
 
+## Slide and brake feedback (T-322)
+
+```js
+// game/brakeCue.js (pure)
+export function brakingDistance(speed, target, grip = 1, carCfg = CONFIG.car) // m, full brake curve; inverse of ai.brakeFromSpeed
+export function brakeCue({ z, speed }, segments, grip = 1, config = CONFIG.brakeCue, carCfg = CONFIG.car)
+// -> { state: 'none' | 'info' | 'brake' | 'late' | 'over', sectionId, dir (-1 left, 1 right), targetKmh, distance (m, 0 inside) }
+// hud/brakeCue.js
+export function brakeCueRect(viewport, config = CONFIG.brakeCue.hud) // { x, y, w, h }, top centre under the lights and quali banner
+export function cueAlpha(prev, cue, dt, config = CONFIG.brakeCue.hud) // 0..1, fades in while state !== 'none'
+export function drawBrakeCue(ctx, viewport, theme, cue, alpha, nowS)
+// audio/squealSound.js
+export function squealFor(slide, speed, surface, config = CONFIG.audio.squeal) // { level, hz, toneGain, hissGain, scrubGain }
+export function createSquealSound(config = CONFIG.audio, audioContextFactory, beepConfig = CONFIG.brakeCue.beep) // { update({ active, slide, speed, surface }), beep(), unlock, setMuted, dispose }
+// hud/meters.js
+export function tyreMeterColor(state, theme, sliding, nowS) // flashes danger/text while sliding, else tyreColor
+```
+
+- **Brake cue.** For the next limited corner within `lookAheadM` (or the one the car is in), using `cornerLimit` per segment and `brakeFromSpeed` with share = tyre grip: `brake` when some segment is within `brakeScale` x the full-brake distance plus `reactionS * speed`; `late` when full braking now still ends over `limit * (1 + lateOver)`; `over` when in the corner more than `overMin` past the limit. `main.js` computes it once per rendered frame for the player in quali and in the race after lights out (not in the pit lane, not with an overlay), draws the chip (neutral info, amber pulsing BRAKE, red TOO FAST) and calls `squealSound.beep()` on entering `brake` from `none` or `info`. `settings.brakeHints` off hides both.
+- **Squeal.** `main.js` feeds `car.slide`, speed and surface once per frame. Level from `startOver` to `fullOver`; tone pitch rises with it; a low scrub on the kerb. Nodes are made once. Muted with the sound setting.
+- **Visuals.** While `car.sliding`, the player sprite shakes sideways (`CONFIG.slideFx.shakePx` at `shakeHz`); above `smokeOver`, grey puffs from a fixed pool rise from the rear wheels; the tyre meter flashes and reads SLIDING (`hud.sliding`).
+- **Debug.** `?slide=0.12` holds `car.slide` (cues only, not physics). `?z=..&speed=<km/h>` sets the start speed after lights out; `&hold=1` pins the car there.
+- **Braking boards.** Every corner under 200 km/h has 150, 100 and 50 boards on its approach, except where the spot lies in another bend or before another slow corner (T5 and T6 have only the 50, T8 has 100 and 50).
+
 ## engine/loop.js (T-108)
 
 ```js
@@ -637,7 +661,7 @@ Transitions: `title` --start--> `quali` --qualiDone--> `grid` --go--> `race` --r
 export function loadSettings(storage, config = CONFIG.settings) // Settings
 export function saveSettings(storage, settings, config = CONFIG.settings) // void; storage is anything with getItem and setItem; failures are swallowed
 export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.settings) // CONFIG.ai copy with skills scaled by the difficulty and capped at maxSkill
-// Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard' }
+// Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard', sound: boolean, brakeHints: boolean } // brakeHints (T-322): the brake cue chip and beep, default on
 // title.js, settings.js (drawing)
 export function drawTitle(ctx, viewport, theme, menu, nowS)
 export function drawSettings(ctx, viewport, theme, menu, device)
@@ -733,6 +757,7 @@ settings: {
   storageKey: 'lights-out.settings.v1',
   laps: { min: 1, max: 5, default: 3 },
   difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
+  brakeHints: { default: true }, // T-322
 },
 screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
 ```

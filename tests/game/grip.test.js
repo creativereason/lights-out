@@ -226,3 +226,20 @@ describe('the AI and the player share the limit', () => {
     segments.forEach((s, i) => expect(pace.corner[i]).toBe(s.gripSpeed));
   });
 });
+
+describe('braking boards (T-322)', () => {
+  it('every corner under 200 km/h has its 150, 100 and 50 boards, except inside another bend or before another slow corner', () => {
+    const sectionAt = (z) => valle.sections.find((s) => z >= s.start_m && z < s.start_m + s.length_m);
+    for (const c of valle.sections.filter((s) => s.apex_kmh && s.apex_kmh < 200)) {
+      for (const d of [150, 100, 50]) {
+        const at = c.start_m - d;
+        const board = valle.props.find((p) => p.sprite === `trackside/board-${d}` && Math.abs(p.at_m - at) < 1);
+        const host = sectionAt(at);
+        // Skip a spot inside a bend, or before another slow corner (its boards would read as this one's).
+        const between = valle.sections.filter((s) => s !== c && s.apex_kmh && s.apex_kmh < 200 && s.start_m + s.length_m > at && s.start_m < c.start_m);
+        if (Math.abs(host.curve) > 1 || between.length) expect(board, `${c.id} ${d} sits in ${host.id}`).toBeUndefined();
+        else expect(board, `${c.id} ${d}`).toBeDefined();
+      }
+    }
+  });
+});

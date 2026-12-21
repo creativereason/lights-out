@@ -286,9 +286,17 @@ export const CONFIG = {
   brakeCue: {
     lookAheadM: 400, brakeScale: 1.1, reactionS: 0.3, lateOver: 0.07, overMin: 0.005, gripStep: 0.005,
     // Chip: top centre under the lights and quali banner, clear of the touch zones (T-208). Canvas px.
-    hud: { y: 106, w: 250, h: 34, size: 15, smallSize: 12, fadeInS: 0.15, fadeOutS: 0.4, pulseHz: 4 },
+    hud: { y: 110, w: 250, h: 30, size: 15, smallSize: 12, fadeInS: 0.15, fadeOutS: 0.4, pulseHz: 4 },
     // One-shot beep on entering 'brake'; quiet, muted with the rest of the sound.
     beep: { hz: 1320, seconds: 0.09, gain: 0.08, minGapS: 1.5 },
+  },
+  // T-322 slide visuals in main.js: sprite shake while sliding (px, Hz; full at fullOver of car.slide, never under
+  // minShare of it), and pooled grey smoke puffs at the rear wheels above smokeOver. Smoke sizes, offsets and rise are
+  // in player sprite heights (y) and widths (x).
+  slideFx: {
+    shakePx: 3, shakeHz: 17, fullOver: 0.1, minShare: 0.35,
+    smokeOver: 0.05, smokeCount: 28, smokeRate: 40, smokeLifeS: 0.7, smokeSize: [0.12, 0.5], smokeRise: 0.5,
+    smokeSpread: 0.5, wheelX: 0.36, smokeAlpha: 0.45, smokeColor: '#C9CACC',
   },
   // T-208: HUD positions on a touch device, clear of the T-204 touch zones (960x540 canvas px). Keyboard and pad keep the blocks above.
   hudTouch: {
