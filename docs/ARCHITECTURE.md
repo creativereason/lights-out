@@ -80,7 +80,7 @@ export function createInput(target = window, config = CONFIG.input) // returns I
 //   dispose()             remove listeners
 ```
 
-Keys: arrows or WASD to steer, throttle and brake; Space toggles aero; Shift holds boost; Esc or P pauses. Digital steering ramps from 0 to ±1 over `steerRampSeconds` and returns to 0 over `steerReturnSeconds`. Opposite keys held together cancel to 0.
+Keys: arrows or WASD to steer, throttle and brake; Space toggles aero; Shift holds boost; Esc or P pauses. While paused, M toggles sound (T-324; also pad left/right, or a tap on the Sound button) and saves the setting. Digital steering ramps from 0 to ±1 over `steerRampSeconds` and returns to 0 over `steerReturnSeconds`. Opposite keys held together cancel to 0.
 
 ## engine/road.js (T-103)
 

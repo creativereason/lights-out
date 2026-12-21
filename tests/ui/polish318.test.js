@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createScreens } from '../../src/ui/screens.js';
-import { pauseQuitRect, touchHintAlpha, pointInRect } from '../../src/ui/touchOverlay.js';
+import { pauseQuitRect, pauseSoundRect, pauseButtonLabels, touchHintAlpha, pointInRect } from '../../src/ui/touchOverlay.js';
 import { prewarmPlan, createPrewarmer, cappedBucket } from '../../src/engine/sprites.js';
 import { spriteForSteer } from '../../src/game/car.js';
 import { CONFIG } from '../../src/config.js';
@@ -39,6 +39,24 @@ describe('quit to title (T-318)', () => {
     expect(r.y + r.h).toBeLessThanOrEqual(vp.height);
     const p = CONFIG.input.touch.zones.pause;
     expect(pointInRect(r, p.x + p.w / 2, p.y + p.h / 2)).toBe(false);
+  });
+});
+
+describe('pause sound button (T-324)', () => {
+  it('sits inside the canvas, clear of the quit and pause buttons', () => {
+    const vp = { width: CONFIG.render.width, height: CONFIG.render.height };
+    const s = pauseSoundRect(vp);
+    const q = pauseQuitRect(vp);
+    expect(s.x).toBeGreaterThan(q.x + q.w);
+    expect(s.x + s.w).toBeLessThanOrEqual(vp.width);
+    expect(s.y + s.h).toBeLessThanOrEqual(vp.height);
+    const p = CONFIG.input.touch.zones.pause;
+    expect(pointInRect(s, p.x + p.w / 2, p.y + p.h / 2)).toBe(false);
+  });
+  it('labels show the state and the key for the device', () => {
+    expect(pauseButtonLabels(true, 'keyboard')).toEqual({ quit: 'Quit to title (Q)', sound: 'Sound: on (M)' });
+    expect(pauseButtonLabels(false, 'touch')).toEqual({ quit: 'Quit to title', sound: 'Sound: off' });
+    expect(pauseButtonLabels(true, 'pad').sound).toContain('D-pad');
   });
 });
 

@@ -112,6 +112,14 @@ describe('createInput', () => {
     expect(input.pressed('aero')).toBe(false);
   });
 
+  it('M is a sound press for one update (T-324)', () => {
+    down('KeyM');
+    input.update(0.016);
+    expect(input.pressed('sound')).toBe(true);
+    input.update(0.016);
+    expect(input.pressed('sound')).toBe(false);
+  });
+
   it('reports pause and boost presses on the update after keydown', () => {
     down('KeyP');
     input.update(0.016);

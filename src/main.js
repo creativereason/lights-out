@@ -46,7 +46,7 @@ import { createScreens } from './ui/screens.js';
 import { createMenu } from './ui/screens.js';
 import { loadSettings, saveSettings, aiConfigFor, playerConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
-import { drawTouchOverlay, drawBackButton, drawQuitButton, pauseQuitRect, touchHintAlpha, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
+import { drawTouchOverlay, drawBackButton, drawPauseButtons, pauseQuitRect, pauseSoundRect, touchHintAlpha, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
 import { COARSE_QUERY, PORTRAIT_QUERY, mediaMatches, pixelRatioFor } from './mobile.js';
 
@@ -137,6 +137,13 @@ function applySound() {
   crowdSound.setMuted(!settings.sound);
   music.setMuted(!settings.sound);
   squealSound.setMuted(!settings.sound);
+}
+
+// Pause overlay toggle (T-324). Saved, so it matches the Sound row in Settings.
+function toggleSound() {
+  settings = { ...settings, sound: !settings.sound };
+  saveSettings(storage, settings);
+  applySound();
 }
 
 // T-321: crowd level and stand side at the player, from the per-segment table.
@@ -608,6 +615,13 @@ function update(dt) {
       quitToTitle();
       return;
     }
+    // Sound on or off without leaving the pause: M, the pad's left or right, or a tap on the button (T-324).
+    const soundRect = pauseSoundRect(viewport);
+    const padSound = input.state.device === 'pad' && (input.pressed('left') || input.pressed('right'));
+    if (input.pressed('sound') || padSound || taps.some((t) => pointInRect(soundRect, t.x, t.y))) {
+      toggleSound();
+      return;
+    }
     // The touch that opened the pause overlay ends on the pause button; that release must not resume.
     const resumeTap = taps.some((t) => !pointInRect(touchZones.pause, t.x, t.y));
     if (resumeTap || input.pressed('pause') || input.pressed('confirm') || input.pressed('back')) screens.send('pause');
@@ -1035,8 +1049,8 @@ function drawOverlay() {
   } else if (overlay === 'controls') {
     drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Controls', hint: input.state.device === 'touch' ? 'Tap to close' : 'C or Esc to close' });
   } else if (overlay === 'pause') {
-    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: input.state.device === 'touch' ? 'Tap to resume' : input.state.device === 'pad' ? `${CONFIG.input.pad.labels.pause} to resume · ${CONFIG.input.pad.labels.controls} quit to title` : 'Esc or P to resume · Q quit to title' });
-    if (input.state.device === 'touch') drawQuitButton(ctx, viewport, BROADCAST);
+    drawControlsScreen(ctx, viewport, BROADCAST, controlsRows(input.state.device), { title: 'Paused', hint: input.state.device === 'touch' ? 'Tap to resume' : input.state.device === 'pad' ? `${CONFIG.input.pad.labels.pause} to resume` : 'Esc or P to resume' });
+    drawPauseButtons(ctx, viewport, BROADCAST, settings.sound, input.state.device);
   }
 }
 

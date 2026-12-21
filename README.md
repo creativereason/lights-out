@@ -37,6 +37,7 @@ The game is published at https://creativereason.github.io/lights-out/ and update
 | Active aero | Space | |
 | Boost | Shift | |
 | Pause | Esc | P |
+| Sound on or off (while paused) | M | |
 
 ## Repo map
 

@@ -7,6 +7,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 **Done**
 - Easy now changes the player's car, not only the AI. Overrides live in `CONFIG.settings.difficulty.player.easy`; `playerConfigFor` merges them. Corners take about 40% more speed than Normal, slides are gentle, dead tyres keep 0.93 grip, and only TOO FAST shows.
 - Normal and Hard are unchanged. Easy best laps use their own ghost key.
+- T-324: sound toggles from the pause overlay (M, pad left/right, or tap). Same saved setting as the Settings menu.
 
 **Next**
 - Brian: play Easy. `cornerMargin` (0.45) sets how much speed corners take. The AI on Easy laps several seconds slower than a tidy player; raise `scale.easy` if the race feels empty.
