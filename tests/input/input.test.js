@@ -338,8 +338,8 @@ describe('createInput with touch', () => {
     expect(input.state.throttle).toBe(0);
   });
 
-  it('aero toggles once per press, boost is held, pause is a press', () => {
-    touchDown(p(1, 880, 270), p(2, 760, 300), p(3, 920, 30));
+  it('aero toggles once per press, boost is a tap that stays on, pause is a press', () => {
+    touchDown(p(1, 250, 220), p(2, 90, 220), p(3, 920, 30));
     input.update(0.016);
     expect(input.state.aero).toBe(true);
     expect(input.state.boost).toBe(true);
@@ -347,15 +347,39 @@ describe('createInput with touch', () => {
     input.update(0.016);
     expect(input.state.aero).toBe(true);
     expect(input.pressed('pause')).toBe(false);
-    list = [p(2, 760, 300)];
-    input.update(0.016);
-    expect(input.state.boost).toBe(true);
     list = [];
     input.update(0.016);
-    expect(input.state.boost).toBe(false);
-    touchDown(p(4, 880, 270));
+    expect(input.state.boost).toBe(true); // finger lifted, still boosting
+    touchDown(p(2, 90, 220));
+    input.update(0.016);
+    expect(input.state.boost).toBe(false); // second tap
+    touchDown(p(4, 250, 220));
     input.update(0.016);
     expect(input.state.aero).toBe(false);
+  });
+
+  it('a tapped boost ends with the brake, endBoost() or a key, and menus do not switch it (T-325)', () => {
+    const tap = (live) => {
+      list = [];
+      input.update(0.016, live);
+      touchDown(p(9, 90, 220));
+      input.update(0.016, live);
+      list = [];
+      input.update(0.016, live);
+      return input.state.boost;
+    };
+    expect(tap()).toBe(true);
+    touchDown(p(1, 200, 400, 260, 400), p(2, 880, 400)); // steering and gas keep it on
+    input.update(0.016);
+    expect(input.state.boost).toBe(true);
+    touchDown(p(3, 750, 450));
+    input.update(0.016);
+    expect(input.state.boost).toBe(false);
+    expect(tap()).toBe(true);
+    input.endBoost();
+    input.update(0.016);
+    expect(input.state.boost).toBe(false);
+    expect(tap(false)).toBe(false);
   });
 
   it('switches touch, then keyboard, then touch again', () => {

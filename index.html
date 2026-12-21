@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Lights Out" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0D1117" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
     <title>Lights Out</title>
     <style>
       html, body { margin: 0; height: 100%; background: #0D1117; overflow: hidden; }
@@ -14,6 +21,10 @@
         justify-content: center;
         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
+      /* --vh is the visible height: Safari's bars are inside 100vh but not 100dvh. */
+      :root { --vh: 100vh; }
+      @supports (height: 100dvh) { :root { --vh: 100dvh; } }
+      html, body { height: var(--vh); }
       #game {
         touch-action: none;
         user-select: none;
@@ -22,10 +33,10 @@
         display: block;
         width: min(
           calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),
-          calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)
+          calc((var(--vh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9)
         );
         height: min(
-          calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
+          calc(var(--vh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)),
           calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * 9 / 16)
         );
         background: #0D1117;
@@ -45,6 +56,27 @@
         font: 600 20px/1.3 system-ui, -apple-system, sans-serif;
         text-align: center;
       }
+      /* iPhone only, on the title screen (T-325). Sits above the rotate overlay. */
+      #tip {
+        position: fixed;
+        z-index: 11;
+        left: 50%;
+        bottom: calc(env(safe-area-inset-bottom) + 10px);
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        box-sizing: border-box;
+        padding: 2px 4px 2px 14px;
+        border-radius: 12px;
+        background: #2A2F38;
+        color: #F0F3F6;
+        font: 500 14px/1.3 system-ui, -apple-system, sans-serif;
+      }
+      #tip[hidden] { display: none; }
+      #tip button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; font: 24px/1 system-ui, sans-serif; }
       @media (orientation: portrait) and (pointer: coarse) {
         #rotate { display: flex; }
       }
@@ -53,6 +85,10 @@
   <body>
     <canvas id="game" width="960" height="540"></canvas>
     <div id="rotate" role="status">Rotate your phone to landscape</div>
+    <div id="tip" hidden>
+      <span>For full screen: tap Share, then Add to Home Screen</span>
+      <button type="button" aria-label="Dismiss">×</button>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
