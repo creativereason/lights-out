@@ -284,7 +284,7 @@ export const CONFIG = {
   // the full-brake distance plus reactionS of travel; 'late' if full braking now still ends lateOver past its limit
   // (the holdable understeer range, car.slideHoldOver); 'over' when past the limit by more than overMin in it.
   brakeCue: {
-    lookAheadM: 400, brakeScale: 1.1, reactionS: 0.3, lateOver: 0.07, overMin: 0.005, gripStep: 0.005,
+    lookAheadM: 400, brakeScale: 1.1, reactionS: 0.6, lateOver: 0.07, overMin: 0.005, gripStep: 0.005,
     // Chip: top centre under the lights and quali banner, clear of the touch zones (T-208). Canvas px.
     hud: { y: 110, w: 250, h: 30, size: 15, smallSize: 12, fadeInS: 0.15, fadeOutS: 0.4, pulseHz: 4 },
     // One-shot beep on entering 'brake'; quiet, muted with the rest of the sound.
