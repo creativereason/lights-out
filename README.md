@@ -8,7 +8,7 @@ Working title. All teams, drivers, sponsors and circuits are invented.
 
 ## Status
 
-Early build. Design is done, engine work has started. See [docs/TASKS.md](docs/TASKS.md) for exactly where things stand and [docs/HANDOFF.md](docs/HANDOFF.md) for the latest session notes.
+Playable. A full race weekend (qualifying, grid, race, finish, results) on one circuit, with AI opponents, tyre wear and pit stops, keyboard, gamepad and touch controls, and synthesized sound. See [docs/TASKS.md](docs/TASKS.md) for exactly where things stand and [docs/HANDOFF.md](docs/HANDOFF.md) for the latest session notes.
 
 ## Run it
 
@@ -59,3 +59,13 @@ The visual direction is "Broadcast refined": detailed vector cars with a two-ele
 ## Future
 
 A Rust and WebAssembly port (Macroquad) is the candidate for version 2. Track and team data stay in plain JSON so both versions can load the same circuits.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and guidelines, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Security reports: [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). This covers the code and every asset in the repository: the SVG sprites are hand-made for this project and all sound is synthesized in code.
+
+Lights Out is a fan-made game and is not affiliated with, endorsed by or connected to Formula 1, the FIA or any team. All teams, drivers, sponsors and circuits are fictional. Any trademarks mentioned belong to their owners.

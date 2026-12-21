@@ -1,6 +1,8 @@
 {
   "name": "lights-out",
   "version": "0.1.0",
+  "description": "Pseudo-3D browser racing game in plain JavaScript and canvas",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
