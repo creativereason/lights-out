@@ -9,6 +9,7 @@ Newest entry first. Every agent adds an entry before ending a session: what chan
 
 - Finish skip fix: Enter on the finish runs the field to the flag and shows results at once (was waiting up to `finishTimeoutS`).
 - T-319 corner grip limit: the player can no longer corner 25 to 50% over apex speeds; AI recalibrated (Normal 1.3 to 3.7% off a perfect lap). Quali times use `paceExponent` 0.7. Old ghosts dropped (v2).
+- T-322: forgiving understeer slide, approach brake cue (Brake hints setting), squeal, smoke, shake, braking boards for every slow corner. Replaces the harsh T-319 slide Brian hit.
 - Open source: MIT `LICENSE` (code and assets), `CONTRIBUTING.md` (fictional-only and original-assets rules), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1 by reference), `SECURITY.md`, README license and not-affiliated notice. GitHub detects MIT. Repo was already public.
 - T-321 crowd and victory music merged (status `review`, not listened to).
 - T-320 sound variation merged (status `review`, not listened to).
