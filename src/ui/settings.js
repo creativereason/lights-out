@@ -41,6 +41,20 @@ export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.sett
   return { ...aiConfig, skills: aiConfig.skills.map((s) => Math.min(d.maxSkill, s * scale)) };
 }
 
+// The player's own tuning at a difficulty (T-323): { car, tyres, brakeCue, ghostSuffix }. car and brakeCue are full
+// config blocks, tyres is the overrides for createTyres. The base values where the difficulty has no overrides.
+// ghostSuffix keeps best laps driven with an altered car apart from the rest.
+export function playerConfigFor(settings, base = CONFIG, config = CONFIG.settings) {
+  const id = settings?.difficulty;
+  const own = config.difficulty.player && Object.hasOwn(config.difficulty.player, id) ? config.difficulty.player[id] : null;
+  return {
+    car: { ...base.car, ...own?.car },
+    tyres: { ...own?.tyres },
+    brakeCue: { ...base.brakeCue, ...own?.brakeCue },
+    ghostSuffix: own ? `.${id}` : '',
+  };
+}
+
 export function settingsMenu(settings, config = CONFIG.settings) {
   const laps = [];
   for (let n = config.laps.min; n <= config.laps.max; n++) laps.push(n);
