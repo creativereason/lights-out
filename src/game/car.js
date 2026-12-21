@@ -174,7 +174,9 @@ export function createPlayerCar(config = CONFIG.car) {
     tyres: null, // createTyres() (T-601); null means grip 1 and no wear
     wallHit: false, // true for the step a pit wall contact happened (T-601), for the impact cue
     wallCooldown: 0,
-    slide: 0, // T-319: while sliding past the corner limit, the slide's peak overspeed ratio; 0 when gripping
+    slide: 0, // T-319/T-322: while sliding, the current overspeed ratio past the corner limit (speed / limit - 1); 0 when gripping
+    slidePeak: 0, // T-322: the current slide's peak over
+    sliding: false, // T-322: true from going past the corner limit until the speed is slideHysteresis under it
 
     update(dt, inputState, segment, mods = NO_MODS) {
       const m = mods === NO_MODS ? NO_MODS : combineMods(mods);
@@ -226,8 +228,9 @@ export function createPlayerCar(config = CONFIG.car) {
         }
         // Never accelerate past the cap, but do not snap a faster car down to it. The corner limit is such a cap
         // (T-319): tyres at the limit have no grip left to drive the car any faster.
-        // While sliding, the throttle cannot add speed at all.
-        car.speed = Math.min(car.speed, Math.max(before, car.slide > 0 ? before : Math.min(cap, limit)));
+        // While sliding (T-322), the throttle drives no higher than limit * (1 - slideHysteresis), so the slide ends.
+        const driveCap = Math.min(cap, car.sliding ? 0 : limit);
+        car.speed = Math.min(car.speed, Math.max(before, driveCap));
         if (surface === 'track') car.speed = Math.min(car.speed, topSpeed);
       }
       car.speed = Math.max(0, car.speed);
@@ -237,24 +240,37 @@ export function createPlayerCar(config = CONFIG.car) {
       if (surface === 'gravel') steerRatio *= cfg.gravelSteerScale;
       else if (surface !== 'track' && car.speed > cfg.minSteerSpeed) steerRatio = Math.max(steerRatio, cfg.minSteerSpeedRatio);
       const prevX = car.x;
-      car.x += car.steer * cfg.steerRate * m.steerScale * steerRatio * dt;
+      const steerAuth = cfg.steerRate * m.steerScale * steerRatio; // half-widths per second at full steer
+      car.x += car.steer * steerAuth * dt;
 
       const curve = segment?.curve ?? 0;
       const push = curve * cfg.centrifugal * m.centrifugalScale * speedRatio * speedRatio;
       car.x -= (push / grip) * dt;
 
-      // Corner limit (T-319). A car past it slides: car.slide holds the peak overspeed ratio of the slide. While over
-      // the limit the car runs wide (slideGain * over half-widths per second, outward). For the whole slide the tyres
-      // scrub scrubRate * slide * speed m/s^2 and the throttle adds nothing, until the speed is back under
-      // limit * (1 - slideRecover * slide): carrying too much speed in costs more than it gains. The slide ends at
-      // the corner exit too. Grass and gravel have their own low speeds and no slide.
+      // Corner limit (T-319, T-322). Past it the car understeers: over = speed / limit - 1. While over > 0 it drifts
+      // outward, sized against the steer authority it has at this speed (steerAuth): the steer left after the
+      // centrifugal push (spare) is matched at over = slideHoldOver, so full lock into the corner holds the line up to
+      // that much over; past it, a further slideGain * steerAuth per unit of over that no steering can cancel.
+      // The slide (car.sliding) starts when over > 0. While sliding the tyres scrub scrubDecel m/s^2 and the throttle
+      // adds nothing, until the speed is limit * (1 - slideHysteresis - slideRecover * slidePeak): the braking the
+      // overspeed skipped is paid back, so carrying speed in never pays, but the slide is over in well under a second.
+      // It also ends where the limit ends; grass and gravel have their own low speeds and no slide.
       const over = offRoad || holding ? 0 : overLimit(car.speed, limit);
-      if (offRoad || holding || !Number.isFinite(limit)) car.slide = 0;
-      else if (over > car.slide) car.slide = over;
-      if (over > 0) car.x -= Math.sign(curve) * cfg.slideGain * over * dt;
-      if (car.slide > 0) {
-        car.speed = Math.max(0, car.speed - cfg.scrubRate * car.slide * car.speed * dt);
-        if (car.speed <= limit * (1 - cfg.slideRecover * car.slide)) car.slide = 0;
+      if (offRoad || holding || !Number.isFinite(limit)) car.sliding = false;
+      else if (over > 0) car.sliding = true;
+      if (!car.sliding) car.slidePeak = 0;
+      else if (over > car.slidePeak) car.slidePeak = over;
+      const recover = limit * (1 - cfg.slideHysteresis - cfg.slideRecover * car.slidePeak);
+      if (car.sliding && car.speed <= recover + 1e-9) car.sliding = false;
+      car.slide = car.sliding ? over : 0;
+      if (over > 0) {
+        const spare = Math.max(0, steerAuth - Math.abs(push) / grip);
+        const drift = (spare * over) / cfg.slideHoldOver + steerAuth * cfg.slideGain * Math.max(0, over - cfg.slideHoldOver);
+        car.x -= Math.sign(curve) * drift * dt;
+      }
+      if (car.sliding) {
+        car.speed = Math.max(recover, car.speed - cfg.scrubDecel * dt);
+        if (car.speed <= recover + 1e-9) car.sliding = false;
       }
 
       // Pit wall (T-601): a glancing contact clamps x and scrubs speed once per pitWallCooldown.

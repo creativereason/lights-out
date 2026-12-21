@@ -5,6 +5,7 @@ import { readoutRect } from '../../src/hud/hud.js';
 import { towerConfig, lowerThirdConfig, towerRect, lowerThirdRect } from '../../src/hud/tower.js';
 import { touchLayout } from '../../src/input/touch.js';
 import { pointInRect, qualiBannerRect } from '../../src/ui/touchOverlay.js';
+import { brakeCueRect, cueAlpha } from '../../src/hud/brakeCue.js';
 
 const vp = { width: 960, height: 540 };
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -19,6 +20,7 @@ const touchRects = {
   tower: towerRect(10, towerConfig()),
   lowerThird: lowerThirdRect(vp, lowerThirdConfig()),
   banner: qualiBannerRect(vp),
+  brakeCue: brakeCueRect(vp), // T-322
 };
 
 describe('touch HUD layout (T-208)', () => {
@@ -50,5 +52,30 @@ describe('touch HUD layout (T-208)', () => {
     expect(pointInRect(b, b.x + b.w / 2, b.y + b.h / 2)).toBe(true);
     expect(pointInRect(b, b.x + b.w / 2, b.y + b.h + 20)).toBe(false);
     expect(pointInRect(b, 5, 5)).toBe(false);
+  });
+});
+
+describe('brake cue chip (T-322)', () => {
+  it('sits under the quali banner and the start lights, on canvas, clear of the tower and readout', () => {
+    const r = brakeCueRect(vp);
+    const banner = qualiBannerRect(vp);
+    expect(r.y).toBeGreaterThanOrEqual(banner.y + banner.h);
+    expect(r.y).toBeGreaterThanOrEqual(CONFIG.lights.y + CONFIG.lights.radius + CONFIG.lights.panelPad);
+    expect(r.x).toBeGreaterThanOrEqual(0);
+    expect(r.x + r.w).toBeLessThanOrEqual(vp.width);
+    for (const other of [towerRect(10, towerConfig()), readoutRect(vp, true, 'touch'), readoutRect(vp, true, 'keyboard'), meters.aero]) {
+      expect(overlap(r, other)).toBe(false);
+    }
+  });
+
+  it('fades in with a corner ahead and out on straights', () => {
+    const info = { state: 'info' };
+    let a = 0;
+    for (let i = 0; i < 60; i++) a = cueAlpha(a, info, 1 / 60);
+    expect(a).toBe(1);
+    a = cueAlpha(a, { state: 'none' }, 1 / 60);
+    expect(a).toBeLessThan(1);
+    for (let i = 0; i < 60; i++) a = cueAlpha(a, { state: 'none' }, 1 / 60);
+    expect(a).toBe(0);
   });
 });

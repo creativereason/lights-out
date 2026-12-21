@@ -6,7 +6,7 @@ import { createMenu } from './screens.js';
 import { drawMenuPanel, menuRowRects, rowIndexAt } from './title.js';
 
 export function defaultSettings(config = CONFIG.settings) {
-  return { laps: config.laps.default, difficulty: config.difficulty.default, sound: config.sound.default };
+  return { laps: config.laps.default, difficulty: config.difficulty.default, sound: config.sound.default, brakeHints: config.brakeHints.default };
 }
 
 export function loadSettings(storage, config = CONFIG.settings) {
@@ -19,6 +19,7 @@ export function loadSettings(storage, config = CONFIG.settings) {
     if (Number.isInteger(data.laps) && data.laps >= config.laps.min && data.laps <= config.laps.max) settings.laps = data.laps;
     if (typeof data.difficulty === 'string' && Object.hasOwn(config.difficulty.scale, data.difficulty)) settings.difficulty = data.difficulty;
     if (typeof data.sound === 'boolean') settings.sound = data.sound;
+    if (typeof data.brakeHints === 'boolean') settings.brakeHints = data.brakeHints;
   } catch {
     return defaultSettings(config);
   }
@@ -47,16 +48,18 @@ export function settingsMenu(settings, config = CONFIG.settings) {
     { id: 'laps', label: 'Laps', kind: 'choice', options: laps },
     { id: 'difficulty', label: 'Difficulty', kind: 'choice', options: Object.keys(config.difficulty.scale) },
     { id: 'sound', label: 'Sound', kind: 'choice', options: ['on', 'off'] },
+    { id: 'brakeHints', label: 'Brake hints', kind: 'choice', options: ['on', 'off'] }, // T-322
     { id: 'back', label: 'Back', kind: 'action' },
   ]);
   menu.setValue('laps', settings.laps);
   menu.setValue('difficulty', settings.difficulty);
   menu.setValue('sound', settings.sound ? 'on' : 'off');
+  menu.setValue('brakeHints', settings.brakeHints === false ? 'off' : 'on');
   return menu;
 }
 
 export function settingsFromMenu(menu) {
-  return { laps: menu.value('laps'), difficulty: menu.value('difficulty'), sound: menu.value('sound') === 'on' };
+  return { laps: menu.value('laps'), difficulty: menu.value('difficulty'), sound: menu.value('sound') === 'on', brakeHints: menu.value('brakeHints') === 'on' };
 }
 
 const SETTINGS_PANEL = { title: 'Settings', hint: 'hint' }; // truthy: the panel has a title row and a hint row

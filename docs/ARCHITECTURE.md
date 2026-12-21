@@ -134,7 +134,7 @@ export function createBackdrop(layers, parallax) // layers: { far, mid, near } s
 
 ```js
 export function createPlayerCar(config = CONFIG.car) // returns Car
-// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, wallHit, wallCooldown, slide, update(dt, inputState, segment) }
+// Car: { z, x, speed, steer, hold, offTime, gravelTime, leftZ, surface, wallHit, wallCooldown, slide, slidePeak, sliding, update(dt, inputState, segment) }
 
 export function surfaceAt(x, segment, config = CONFIG.car) // 'track' | 'kerb' | 'grass' | 'gravel' | 'asphalt'
 export function pitOnSide(x, segment) // segment.pit if the lane is on x's side, else null (T-601)
@@ -155,11 +155,36 @@ Throttle accelerates toward `maxSpeed`, brake decelerates, steering moves `x` sc
 
 **Corner grip limit (T-319).** One rule for the player and every AI car (the AI drives through the same `car.update`). `buildSegments` gives each segment `gripSpeed` (m/s): in a section with `apex_kmh`, `apex_kmh / 3.6 / sqrt(w)`, where `w` is a smoothstep from 0 at the section's ends to 1 inside, over the first `CONFIG.road.gripBlendM[0]` and the last `gripBlendM[1]` meters (blending curvature, so the limit falls from Infinity to the apex speed with no step); a segment takes the value at its midpoint. Elsewhere `gripSpeed` is Infinity. The car's limit is `cornerLimit(segment, grip, mods) = gripSpeed * grip * (1 + cornerMargin) / sqrt(mods.centrifugalScale)`, with `grip` the T-601 tyre grip. On track, kerb and asphalt:
 - the throttle never takes the car past the limit (it caps like `kerbMaxSpeedScale`: a faster car is not snapped down), so a car held on the throttle mid corner rides the limit and holds its line;
-- a car carried past it slides: `over = speed / limit - 1`; while `over > 0` the car moves outward at `slideGain * over` half-widths per second, on top of the centrifugal push. `car.slide` holds the slide's peak `over`. For the whole slide the tyres scrub `scrubRate * slide * speed` m/s^2 and the throttle adds nothing, until the speed is under `limit * (1 - slideRecover * slide)`; the slide also ends where the limit ends (corner exit) and on grass or gravel. Tyre wear sees `lateral + slideWear * slide`.
+- a car carried past it understeers (T-322): `over = speed / limit - 1`. While `over > 0` it drifts outward, on top of the centrifugal push, sized against its steer authority at that speed, `steerAuth = steerRate * steerScale * steerRatio` (half-widths per second at full lock): `drift = spare * over / slideHoldOver + steerAuth * slideGain * max(0, over - slideHoldOver)`, where `spare = max(0, steerAuth - |push| / grip)` is the steer left after the centrifugal push. So full lock into the corner holds the line up to `slideHoldOver` (0.07) over, steering less or out of the corner adds to the drift, and past it the drift grows fast whatever the steering.
+- `car.sliding` turns on when `over > 0`; `car.slidePeak` holds the slide's peak `over` and `car.slide` the current `over` while sliding (0 otherwise; the audio and visual cues read it). While sliding the tyres scrub `scrubDecel` m/s^2 and the throttle adds nothing, until the speed is down to `limit * (1 - slideHysteresis - slideRecover * slidePeak)`: then the slide ends and the throttle works again. With `scrubDecel` 15 that takes about 0.25 to 0.6 s at 5% over. The slide also ends where the limit ends (corner exit) and on grass or gravel. Tyre wear sees `lateral + slideWear * slide`.
 - The existing centrifugal push still applies below the limit, for feel.
 
-So carrying speed in never pays: the scrub takes the car as far under the limit as it went over. 3% over stays on the track; 15% over mid corner leaves it (tested on T1, T4, T7, T11).
+So carrying speed in never pays: the scrub takes the car under the limit by about twice the peak overspeed (the braking it skipped). Sims (T-322): a bot braking each corner to limit x 1.05 / 1.1 / 1.15 loses 0.2 / 0.9 / 2.3 s a lap, x 1.2 leaves the track; with full lock 5% over holds the line everywhere, 10% runs at most 0.1 half-widths wide, 20 to 25% leaves the track in T1, T4 and T11 (T7, the slow hairpin, from about 30%).
 - Rejoining the kerb or track clears `leftZ`, `offTime` and `gravelTime` with no hold and no speed loss. A reset (timer or wall) puts the car `resetBack` meters before the exit `z`, at `x` 0 and `speed` 0, and sets `hold = offRoadHold`. `hold` pins speed at 0 only while the car is on the track or kerb. The player and the AI share `updateOffTrack`. The car sprite frame comes from `steer`: straight, or turn (mirrored for left) beyond `±steerSpriteThreshold`. `z` is not wrapped here; the loop wraps the lap. `countsAsLap` is false when a reset moves `z` backward.
+
+## Slide and brake feedback (T-322)
+
+```js
+// game/brakeCue.js (pure)
+export function brakingDistance(speed, target, grip = 1, carCfg = CONFIG.car) // m, full brake curve; inverse of ai.brakeFromSpeed
+export function brakeCue({ z, speed }, segments, grip = 1, config = CONFIG.brakeCue, carCfg = CONFIG.car)
+// -> { state: 'none' | 'info' | 'brake' | 'late' | 'over', sectionId, dir (-1 left, 1 right), targetKmh, distance (m, 0 inside) }
+// hud/brakeCue.js
+export function brakeCueRect(viewport, config = CONFIG.brakeCue.hud) // { x, y, w, h }, top centre under the lights and quali banner
+export function cueAlpha(prev, cue, dt, config = CONFIG.brakeCue.hud) // 0..1, fades in while state !== 'none'
+export function drawBrakeCue(ctx, viewport, theme, cue, alpha, nowS)
+// audio/squealSound.js
+export function squealFor(slide, speed, surface, config = CONFIG.audio.squeal) // { level, hz, toneGain, hissGain, scrubGain }
+export function createSquealSound(config = CONFIG.audio, audioContextFactory, beepConfig = CONFIG.brakeCue.beep) // { update({ active, slide, speed, surface }), beep(), unlock, setMuted, dispose }
+// hud/meters.js
+export function tyreMeterColor(state, theme, sliding, nowS) // flashes danger/text while sliding, else tyreColor
+```
+
+- **Brake cue.** For the next limited corner within `lookAheadM` (or the one the car is in), using `cornerLimit` per segment and `brakeFromSpeed` with share = tyre grip: `brake` when some segment is within `brakeScale` x the full-brake distance plus `reactionS * speed`; `late` when full braking now still ends over `limit * (1 + lateOver)`; `over` when in the corner more than `overMin` past the limit. `main.js` computes it once per rendered frame for the player in quali and in the race after lights out (not in the pit lane, not with an overlay), draws the chip (neutral info, amber pulsing BRAKE, red TOO FAST) and calls `squealSound.beep()` on entering `brake` from `none` or `info`. `settings.brakeHints` off hides both.
+- **Squeal.** `main.js` feeds `car.slide`, speed and surface once per frame. Level from `startOver` to `fullOver`; tone pitch rises with it; a low scrub on the kerb. Nodes are made once. Muted with the sound setting.
+- **Visuals.** While `car.sliding`, the player sprite shakes sideways (`CONFIG.slideFx.shakePx` at `shakeHz`); above `smokeOver`, grey puffs from a fixed pool rise from the rear wheels; the tyre meter flashes and reads SLIDING (`hud.sliding`).
+- **Debug.** `?slide=0.12` holds `car.slide` (cues only, not physics). `?z=..&speed=<km/h>` sets the start speed after lights out; `&hold=1` pins the car there.
+- **Braking boards.** Every corner under 200 km/h has 150, 100 and 50 boards on its approach, except where the spot lies in another bend or before another slow corner (T5 and T6 have only the 50, T8 has 100 and 50).
 
 ## engine/loop.js (T-108)
 
@@ -636,7 +661,7 @@ Transitions: `title` --start--> `quali` --qualiDone--> `grid` --go--> `race` --r
 export function loadSettings(storage, config = CONFIG.settings) // Settings
 export function saveSettings(storage, settings, config = CONFIG.settings) // void; storage is anything with getItem and setItem; failures are swallowed
 export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.settings) // CONFIG.ai copy with skills scaled by the difficulty and capped at maxSkill
-// Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard' }
+// Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard', sound: boolean, brakeHints: boolean } // brakeHints (T-322): the brake cue chip and beep, default on
 // title.js, settings.js (drawing)
 export function drawTitle(ctx, viewport, theme, menu, nowS)
 export function drawSettings(ctx, viewport, theme, menu, device)
@@ -700,7 +725,7 @@ pit: { // T-601, see game/pit.js and the AI pit strategy
   aiApproachM: 250, aiLaneHug: 0.06, debugLaneM: 200, hud: { y: 20, h: 34, size: 18, padX: 16 },
 },
 // car (T-601): pitWallMargin: 0.15, pitWallSpeedKeep: 0.85, pitWallCooldown: 0.5
-// car (T-319): cornerMargin: 0.03, slideGain: 40, scrubRate: 1.5, slideRecover: 1.5, slideWear: 10
+// car (T-319, T-322): cornerMargin: 0.03, slideHoldOver: 0.07, slideGain: 150, scrubDecel: 15, slideRecover: 2, slideHysteresis: 0.015, slideWear: 10
 // road (T-319): gripBlendM: [10, 10]
 tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
 lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 24, width: 360, height: 56 },
@@ -732,6 +757,7 @@ settings: {
   storageKey: 'lights-out.settings.v1',
   laps: { min: 1, max: 5, default: 3 },
   difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
+  brakeHints: { default: true }, // T-322
 },
 screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },
 ```

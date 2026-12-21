@@ -39,9 +39,11 @@ describe('settingsRowRects and settingsTap', () => {
 
   it('skips the title row and fits inside the panel', () => {
     const { panel } = menuRowRects(vp, menu, { title: 'x', hint: 'x' });
-    expect(rects).toHaveLength(4);
+    expect(rects).toHaveLength(5); // T-322 added Brake hints
     expect(rects[0].y).toBe(panel.y + CONFIG.screens.menuPad + CONFIG.screens.menuRowHeight);
-    expect(rects[3].y + rects[3].h).toBeLessThan(panel.y + panel.h);
+    expect(rects[4].y + rects[4].h).toBeLessThan(panel.y + panel.h);
+    expect(panel.y).toBeGreaterThanOrEqual(0);
+    expect(panel.y + panel.h).toBeLessThanOrEqual(vp.height);
   });
 
   it('decreases on the left third, increases on the right third, selects in the middle', () => {
@@ -53,7 +55,7 @@ describe('settingsRowRects and settingsTap', () => {
   });
 
   it('goes back from the Back row and ignores taps outside the rows', () => {
-    const r = rects[3];
+    const r = rects[4];
     expect(settingsTap(vp, menu, { x: r.x + 10, y: r.y + 5 }).back).toBe(true);
     expect(settingsTap(vp, menu, { x: 1, y: 1 }).index).toBe(-1);
   });

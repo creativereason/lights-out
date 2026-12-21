@@ -34,7 +34,7 @@ function drawPitLabel(ctx, viewport, theme, text) {
   ctx.restore();
 }
 
-// hud: { race, playerId, start, aero, battery, tyres?, pitLabel?, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
+// hud: { race, playerId, start, aero, battery, tyres?, sliding? (T-322), pitLabel?, device, lowerThird, speed (km/h), lapTime, showTower, showLights }
 export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
   const cfg = CONFIG.readout;
   const touch = hud.device === 'touch';
@@ -66,5 +66,5 @@ export function drawHud(ctx, viewport, theme, hud, nowS = 0) {
 
   if (hud.pitLabel) drawPitLabel(ctx, viewport, theme, hud.pitLabel);
   if (hud.lowerThird) drawLowerThird(ctx, viewport, theme, hud.lowerThird, touch ? lowerThirdConfig() : CONFIG.lowerThirds);
-  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, tyres: hud.tyres, device: hud.device }, nowS);
+  drawMeters(ctx, viewport, theme, { aero: hud.aero, battery: hud.battery, tyres: hud.tyres, sliding: hud.sliding, device: hud.device }, nowS);
 }

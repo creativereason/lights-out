@@ -39,6 +39,13 @@ export function tyreColor(state, theme, config = CONFIG.tyres) {
   return theme.hud.accent;
 }
 
+// Tyre bar colour while the car slides past the corner limit (T-322): flashes between danger and text at
+// 2 x flashHz; otherwise tyreColor.
+export function tyreMeterColor(state, theme, sliding, nowS) {
+  if (sliding) return Math.sin(2 * Math.PI * 2 * CONFIG.meters.flashHz * nowS) >= 0 ? theme.hud.danger : theme.hud.text;
+  return tyreColor(state, theme);
+}
+
 // Battery bar colour. A low battery flashes between warn and textDim at flashHz. Otherwise boosting shows the
 // boost colour, and the normal state shows accent.
 export function batteryColor(state, theme, nowS) {
@@ -127,17 +134,17 @@ function drawBattery(ctx, rect, theme, battery, nowS, config) {
 }
 
 // Tyre meter (T-601): the bar is the life left (1 - wear), the right label the wear in percent.
-function drawTyres(ctx, rect, theme, tyres, config) {
+function drawTyres(ctx, rect, theme, tyres, config, sliding = false, nowS = 0) {
   const rowH = labelRowHeight(config);
   ctx.font = `600 ${config.labelSize}px ${theme.hud.fontFamily}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillStyle = theme.hud.textDim;
   ctx.fillText('TYRES', rect.x, rect.y + rowH / 2);
-  const color = tyreColor(tyres, theme);
+  const color = tyreMeterColor(tyres, theme, sliding, nowS);
   ctx.textAlign = 'right';
   ctx.fillStyle = color === theme.hud.accent ? theme.hud.textDim : color;
-  ctx.fillText(`WEAR ${Math.round(tyres.wear * 100)}%`, rect.x + rect.w, rect.y + rowH / 2);
+  ctx.fillText(sliding ? 'SLIDING' : `WEAR ${Math.round(tyres.wear * 100)}%`, rect.x + rect.w, rect.y + rowH / 2);
   drawBar(ctx, rect, 1 - tyres.wear, color, theme.hud.panelEdge, config.barHeight);
 }
 
@@ -156,7 +163,7 @@ export function drawMeters(ctx, viewport, theme, data, nowS = 0) {
   ctx.save();
   drawAero(ctx, layout.aero, theme, data.aero, config);
   drawBattery(ctx, layout.battery, theme, data.battery, nowS, config);
-  if (data.tyres) drawTyres(ctx, layout.tyres, theme, data.tyres, config);
+  if (data.tyres) drawTyres(ctx, layout.tyres, theme, data.tyres, config, Boolean(data.sliding), nowS);
 
   ctx.font = `${config.labelSize}px ${theme.hud.fontFamily}`;
   ctx.fillStyle = theme.hud.textDim;
