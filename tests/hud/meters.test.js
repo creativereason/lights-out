@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { CONFIG } from '../../src/config.js';
-import { meterLayout, batteryColor } from '../../src/hud/meters.js';
+import { meterLayout, batteryColor, tyreMeterColor, tyreColor } from '../../src/hud/meters.js';
+import { BROADCAST } from '../../src/theme/broadcast.js';
 
 const theme = {
   hud: {
@@ -91,5 +92,18 @@ describe('batteryColor', () => {
     const colors = new Set([0, 1, 2, 3].map((k) => batteryColor(low, theme, k / (4 * CONFIG.meters.flashHz))));
     expect(colors.has(theme.hud.accent)).toBe(false);
     expect(colors.has(theme.hud.warn)).toBe(true);
+  });
+});
+
+describe('tyreMeterColor (T-322)', () => {
+  const fresh = { wear: 0 };
+  it('is the tyre colour while gripping', () => {
+    expect(tyreMeterColor(fresh, BROADCAST, false, 0.3)).toBe(tyreColor(fresh, BROADCAST));
+  });
+  it('flashes between danger and text while sliding', () => {
+    const period = 1 / (2 * CONFIG.meters.flashHz);
+    const seen = new Set();
+    for (let t = 0; t < period; t += period / 8) seen.add(tyreMeterColor(fresh, BROADCAST, true, t + 0.001));
+    expect([...seen].sort()).toEqual([BROADCAST.hud.danger, BROADCAST.hud.text].sort());
   });
 });

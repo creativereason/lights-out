@@ -280,6 +280,16 @@ export const CONFIG = {
   },
   tower: { x: 16, y: 16, width: 190, rowHeight: 24, rows: 6, nameChars: 3, fontSize: 14 },
   lowerThirds: { showSeconds: 4, fadeSeconds: 0.35, x: 16, bottom: 36, width: 360, height: 56 },
+  // T-322 approach brake cue (game/brakeCue.js, hud/brakeCue.js). 'brake' once the next corner is within brakeScale x
+  // the full-brake distance plus reactionS of travel; 'late' if full braking now still ends lateOver past its limit
+  // (the holdable understeer range, car.slideHoldOver); 'over' when past the limit by more than overMin in it.
+  brakeCue: {
+    lookAheadM: 400, brakeScale: 1.1, reactionS: 0.3, lateOver: 0.07, overMin: 0.005, gripStep: 0.005,
+    // Chip: top centre under the lights and quali banner, clear of the touch zones (T-208). Canvas px.
+    hud: { y: 106, w: 250, h: 34, size: 15, smallSize: 12, fadeInS: 0.15, fadeOutS: 0.4, pulseHz: 4 },
+    // One-shot beep on entering 'brake'; quiet, muted with the rest of the sound.
+    beep: { hz: 1320, seconds: 0.09, gain: 0.08, minGapS: 1.5 },
+  },
   // T-208: HUD positions on a touch device, clear of the T-204 touch zones (960x540 canvas px). Keyboard and pad keep the blocks above.
   hudTouch: {
     meters: { right: 72, top: 100 }, // meter column right edge sits `right` px in from the canvas edge; top of the aero meter
@@ -303,6 +313,7 @@ export const CONFIG = {
     storageKey: 'lights-out.settings.v1',
     laps: { min: 1, max: 5, default: 3 },
     sound: { default: true },
+    brakeHints: { default: true }, // T-322 approach brake cue chip and beep
     difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
   },
   // T-506: weekend flow in main.js and the speed readout in hud/hud.js.
@@ -431,6 +442,15 @@ export const CONFIG = {
     doppler: {
       rangeM: 60, gain: 0.22, soundSpeed: 500, ratioMin: 0.8, ratioMax: 1.25, // c/(c - closing), clamped
       cutoffHz: 1300, pan: 0.8, fadeSeconds: 0.12, paramSeconds: 0.08, // pan = x offset (road units) to -1..1
+    },
+    // T-322 tyre squeal (audio/squealSound.js): level 0 at startOver (car.slide), 1 at fullOver. Two detuned saws through
+    // a band-pass, pitch rising from baseHz by pitchRise at full level, wobbling by wobble; band-passed hiss on top.
+    // On the kerb a slide adds a low scrub. All multiply `volume`.
+    squeal: {
+      gain: 0.55, startOver: 0.01, fullOver: 0.15, minSpeed: 8,
+      baseHz: 820, pitchRise: 0.45, detune: 1.012, wobble: 0.04, wobbleSeconds: 0.07, q: 6,
+      hissGain: 0.5, hissHz: 2600, hissQ: 2, scrubGain: 0.7, scrubHz: 520,
+      attackSeconds: 0.03, releaseSeconds: 0.12,
     },
     duck: 0.5, // engine and wind level while the start lights are showing
     paramSeconds: 0.06, fadeSeconds: 0.2, // setTargetAtTime time constants: per-frame params, pause fade

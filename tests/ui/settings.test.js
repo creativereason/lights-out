@@ -33,11 +33,29 @@ describe('loadSettings', () => {
   });
 });
 
+describe('brake hints setting (T-322)', () => {
+  it('defaults on, keeps a stored boolean, and ignores other types', () => {
+    expect(defaultSettings().brakeHints).toBe(true);
+    expect(loadSettings(memory({ [KEY]: JSON.stringify({ brakeHints: false }) })).brakeHints).toBe(false);
+    expect(loadSettings(memory({ [KEY]: JSON.stringify({ brakeHints: 'no' }) })).brakeHints).toBe(true);
+    // Settings saved before T-322 have no brakeHints: on.
+    expect(loadSettings(memory({ [KEY]: JSON.stringify({ laps: 2, sound: true }) })).brakeHints).toBe(true);
+  });
+
+  it('is a menu row that toggles on and off', () => {
+    const m = settingsMenu(defaultSettings());
+    expect(m.value('brakeHints')).toBe('on');
+    expect(settingsFromMenu(m).brakeHints).toBe(true);
+    m.setValue('brakeHints', 'off');
+    expect(settingsFromMenu(m).brakeHints).toBe(false);
+  });
+});
+
 describe('saveSettings', () => {
   it('round-trips', () => {
     const st = memory();
-    saveSettings(st, { laps: 2, difficulty: 'hard', sound: false });
-    expect(loadSettings(st)).toEqual({ laps: 2, difficulty: 'hard', sound: false });
+    saveSettings(st, { laps: 2, difficulty: 'hard', sound: false, brakeHints: false });
+    expect(loadSettings(st)).toEqual({ laps: 2, difficulty: 'hard', sound: false, brakeHints: false });
   });
 
   it('swallows storage errors', () => {
@@ -73,13 +91,13 @@ describe('aiConfigFor', () => {
 
 describe('settings menu', () => {
   it('mirrors the settings both ways', () => {
-    const s = { laps: 4, difficulty: 'easy', sound: false };
+    const s = { laps: 4, difficulty: 'easy', sound: false, brakeHints: false };
     const m = settingsMenu(s);
     expect(settingsFromMenu(m)).toEqual(s);
     m.change(1);
     expect(settingsFromMenu(m).laps).toBe(5);
     m.change(1);
     expect(settingsFromMenu(m).laps).toBe(1);
-    expect(m.items.map((i) => i.id)).toEqual(['laps', 'difficulty', 'sound', 'back']);
+    expect(m.items.map((i) => i.id)).toEqual(['laps', 'difficulty', 'sound', 'brakeHints', 'back']);
   });
 });
