@@ -14,12 +14,28 @@ export function touchBackRect(viewport = CONFIG.render, config = CONFIG.screens)
   return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
 }
 
-// The pause overlay's "Quit to title" button, scaled like the back button (T-318).
-export function pauseQuitRect(viewport = CONFIG.render, config = CONFIG.screens) {
+function scaledRect(r, viewport) {
   const sx = (viewport?.width ?? CONFIG.render.width) / CONFIG.render.width;
   const sy = (viewport?.height ?? CONFIG.render.height) / CONFIG.render.height;
-  const r = config.pauseQuit;
   return { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy };
+}
+
+// The pause overlay's "Quit to title" (T-318) and sound (T-324) buttons, scaled like the back button.
+export function pauseQuitRect(viewport = CONFIG.render, config = CONFIG.screens) {
+  return scaledRect(config.pauseQuit, viewport);
+}
+
+export function pauseSoundRect(viewport = CONFIG.render, config = CONFIG.screens) {
+  return scaledRect(config.pauseSound, viewport);
+}
+
+// Button labels on the pause overlay, with the key for the device in use (none on touch).
+export function pauseButtonLabels(soundOn, device = 'keyboard', config = CONFIG.screens) {
+  const key = (name) => (config.pauseKeys[name][device] ? ` (${config.pauseKeys[name][device]})` : '');
+  return {
+    quit: config.pauseQuitText + key('quit'),
+    sound: `${config.pauseSoundText}: ${soundOn ? 'on' : 'off'}${key('sound')}`,
+  };
 }
 
 // The qualifying banner, also the touch skip target (T-208).
@@ -104,10 +120,8 @@ export function drawBackButton(ctx, viewport, theme, config = CONFIG.input.touch
   ctx.restore();
 }
 
-// "Quit to title" button on the pause overlay, touch only (T-318).
-export function drawQuitButton(ctx, viewport, theme, config = CONFIG.input.touch) {
+function drawPauseButton(ctx, r, label, theme, config) {
   const hud = theme.hud;
-  const r = pauseQuitRect(viewport);
   ctx.save();
   ctx.fillStyle = hud.panel;
   ctx.beginPath();
@@ -120,8 +134,15 @@ export function drawQuitButton(ctx, viewport, theme, config = CONFIG.input.touch
   ctx.font = `700 ${config.labelSize + 2}px ${hud.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(CONFIG.screens.pauseQuitText, r.x + r.w / 2, r.y + r.h / 2);
+  ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
   ctx.restore();
+}
+
+// "Quit to title" and "Sound: on/off" under the pause panel, on every device (T-318, T-324).
+export function drawPauseButtons(ctx, viewport, theme, soundOn, device, config = CONFIG.input.touch) {
+  const labels = pauseButtonLabels(soundOn, device);
+  drawPauseButton(ctx, pauseQuitRect(viewport), labels.quit, theme, config);
+  drawPauseButton(ctx, pauseSoundRect(viewport), labels.sound, theme, config);
 }
 
 // Opacity of the touch hint line `elapsedS` seconds into a session: 1 for holdS, then a linear fade over fadeS (T-318).

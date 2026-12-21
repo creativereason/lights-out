@@ -358,8 +358,10 @@ export const CONFIG = {
     cruiseMps: 40, // title backdrop drift speed
     touchBack: { x: 12, y: 12, w: 110, h: 44 }, // T-205 back button on touch, canvas px (settings, results)
     touchBackText: 'Back',
-    pauseQuit: { x: 380, y: 492, w: 200, h: 38 }, // T-318 "Quit to title" button under the pause panel, canvas px
-    pauseQuitText: 'Quit to title',
+    pauseQuit: { x: 274, y: 492, w: 200, h: 38 }, // T-318 "Quit to title" button under the pause panel, canvas px
+    pauseSound: { x: 486, y: 492, w: 200, h: 38 }, // T-324 sound toggle beside it
+    pauseKeys: { quit: { keyboard: 'Q', pad: 'Back' }, sound: { keyboard: 'M', pad: 'D-pad ◀ ▶' } }, // key shown on each button
+    pauseQuitText: 'Quit to title', pauseSoundText: 'Sound',
     tapPromptTouch: 'Tap to start', tapPromptPad: 'Press A', tapPromptKeyboard: 'Press Enter',
     settingsHintTouch: 'Tap a row · tap left or right side to change',
     settingsHintPad: 'D-pad to change · B to go back', settingsHintKeyboard: 'Up/Down select · Left/Right change · Backspace back',
