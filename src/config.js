@@ -88,12 +88,13 @@ export const CONFIG = {
     steerRate: 0.7,
     // Push per half-width: holdable while curve * centrifugal * speedRatio <= steerRate.
     centrifugal: 0.37,
-    // Corner grip limit (T-319), same for the player and the AI: segment.gripSpeed * tyre grip * (1 + cornerMargin).
+    // Corner grip limit (T-319, T-322), same for the player and the AI: segment.gripSpeed * tyre grip * (1 + cornerMargin).
     // cornerMargin is the human's edge over the reference (apex_kmh) line. Throttle cannot push the car past the
-    // limit. Carried past it, over = speed / limit - 1 and the car slides (see car.js): outward at slideGain * over
-    // half-widths per second, scrubbing scrubRate * peakOver * speed m/s^2 with no drive until the speed is under
-    // limit * (1 - slideRecover * peakOver), and wearing its tyres as if lateral load rose by slideWear * peakOver.
-    cornerMargin: 0.03, slideGain: 40, scrubRate: 1.5, slideRecover: 1.5, slideWear: 10,
+    // limit. Carried past it, over = speed / limit - 1 and the car understeers (see car.js): full lock into the corner
+    // holds the line up to slideHoldOver over; past that it drifts out at slideGain * steer authority per unit of over
+    // beyond it. It scrubs scrubDecel m/s^2 with no drive until it is slideHysteresis + slideRecover * peak over under
+    // the limit, and wears its tyres as if lateral load rose by slideWear * over.
+    cornerMargin: 0.03, slideHoldOver: 0.07, slideGain: 150, scrubDecel: 15, slideRecover: 2, slideHysteresis: 0.015, slideWear: 10,
     steerSpriteThreshold: 0.3, // |steer| above this uses the turn frame
     // Rear car SVGs: viewBox height 72, ground at y=59. Bottom-centre draw sits this
     // fraction of sprite height too low; T-108 shifts the sprite up by height * ratio.
