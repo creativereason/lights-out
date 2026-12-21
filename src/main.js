@@ -44,7 +44,7 @@ import { drawChequeredFlag, drawSideCut, drawParcFerme } from './ui/finishScene.
 import { BROADCAST } from './theme/broadcast.js';
 import { createScreens } from './ui/screens.js';
 import { createMenu } from './ui/screens.js';
-import { loadSettings, saveSettings, aiConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
+import { loadSettings, saveSettings, aiConfigFor, playerConfigFor, settingsMenu, settingsFromMenu, drawSettings, settingsTap } from './ui/settings.js';
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
 import { drawTouchOverlay, drawBackButton, drawQuitButton, pauseQuitRect, touchHintAlpha, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
@@ -107,6 +107,7 @@ const storage = (() => {
 })();
 let settings = loadSettings(storage);
 let aiCfg = aiConfigFor(settings);
+let playerCfg = playerConfigFor(settings); // T-323: refreshed with every new player car
 let settingsMenuModel = null;
 const titleMenu = createMenu([
   { id: 'race', label: 'Race', kind: 'action' },
@@ -230,7 +231,8 @@ function wrapLap(z) {
 // ---- Weekend stages live in `screens` ----
 
 function makeCar() {
-  const c = debugAuto ? createAiCar(playerTeam, 0, aiCfg) : createPlayerCar();
+  playerCfg = playerConfigFor(debugAuto ? null : settings); // the autopilot drives the base car
+  const c = debugAuto ? createAiCar(playerTeam, 0, aiCfg) : createPlayerCar(playerCfg.car);
   c.id = playerTeam.id;
   return c;
 }
@@ -273,7 +275,7 @@ function beginQuali() {
   quali.start();
   ghostRecorder = createRecorder(CONFIG.ghost, lapLength);
   ghostRecorder.start();
-  ghostLap = dbgNoGhost ? null : loadGhost(storage, valle.id);
+  ghostLap = dbgNoGhost ? null : loadGhost(storage, valle.id + playerCfg.ghostSuffix);
   ghostPose = null;
   syncCamera();
 }
@@ -317,7 +319,7 @@ function buildRace(slots) {
   });
   allCars = [car, ...aiCars];
   // Tyres (T-601): every car starts the race on fresh tyres; the wear rate comes from the lap count.
-  for (const c of allCars) c.tyres = createTyres({ laps: settings.laps, lapLength });
+  for (const c of allCars) c.tyres = createTyres({ ...(c === car ? playerCfg.tyres : null), laps: settings.laps, lapLength });
   if (dbgWear != null) car.tyres.setWear(dbgWear);
   pitLane = createPitLane(valle, segments, teams.teams);
   for (const c of allCars) pitLane.attach(c);
@@ -432,7 +434,7 @@ function stepQuali(dt, ctrl, confirm) {
   ghostPose = ghostLap && qs.phase === 'timed' ? ghostAt(ghostLap, qs.lapTime) : null;
   const result = quali.result();
   if (result) {
-    if (result.playerTime != null && !debugAuto) saveIfBest(storage, valle.id, ghostRecorder.lap()); // autopilot laps are not yours
+    if (result.playerTime != null && !debugAuto) saveIfBest(storage, valle.id + playerCfg.ghostSuffix, ghostRecorder.lap()); // autopilot laps are not yours
     weekend.finishQualifying(result.playerTime, aiConfigFor(settings));
     enterGrid();
   }
@@ -776,7 +778,7 @@ function updateBrakeCue() {
   brakeHud.at = nowS;
   const screen = screenName();
   const driving = (screen === 'quali' || (screen === 'race' && start.state().phase === 'go')) && overlayName() === null;
-  const cue = settings.brakeHints && driving && !car.inPit ? brakeCue({ z: car.z, speed: car.speed }, segments, car.tyres ? car.tyres.state().grip : 1) : null;
+  const cue = settings.brakeHints && driving && !car.inPit ? brakeCue({ z: car.z, speed: car.speed }, segments, car.tyres ? car.tyres.state().grip : 1, playerCfg.brakeCue, playerCfg.car) : null;
   const state = cue?.state ?? 'none';
   if (state === 'brake' && (brakeHud.state === 'none' || brakeHud.state === 'info')) squealSound.beep();
   brakeHud.state = state;

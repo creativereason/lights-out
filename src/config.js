@@ -285,6 +285,7 @@ export const CONFIG = {
   // (the holdable understeer range, car.slideHoldOver); 'over' when past the limit by more than overMin in it.
   brakeCue: {
     lookAheadM: 400, brakeScale: 1.1, reactionS: 0.6, lateOver: 0.07, overMin: 0.005, gripStep: 0.005,
+    warnOnly: false, // T-323: true hides 'info' and 'brake', leaving only the TOO FAST states (Easy)
     // Chip: top centre under the lights and quali banner, clear of the touch zones (T-208). Canvas px.
     hud: { y: 110, w: 250, h: 30, size: 15, smallSize: 12, fadeInS: 0.15, fadeOutS: 0.4, pulseHz: 4 },
     // One-shot beep on entering 'brake'; quiet, muted with the rest of the sound.
@@ -322,7 +323,18 @@ export const CONFIG = {
     laps: { min: 1, max: 5, default: 3 },
     sound: { default: true },
     brakeHints: { default: true }, // T-322 approach brake cue chip and beep
-    difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
+    difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04,
+      // T-323: overrides for the player only (the AI keeps the base car). Easy is arcade: corners take about 40% more
+      // speed than Normal, the car pulls wide less, a slide sheds speed fast and drifts gently, worn tyres barely
+      // matter, and the brake cue shows only when the car is far too fast (warnOnly).
+      player: {
+        easy: {
+          car: { cornerMargin: 0.45, centrifugal: 0.22, slideHoldOver: 0.15, slideGain: 2, scrubDecel: 45, slideRecover: 0, slideWear: 2 },
+          tyres: { gripAtCliff: 0.99, minGrip: 0.93 },
+          brakeCue: { warnOnly: true, lateOver: 0.3, overMin: 0.15 },
+        },
+      },
+    },
   },
   // T-506: weekend flow in main.js and the speed readout in hud/hud.js.
   readout: { pad: 16, speedSize: 34, unitSize: 13, unitGap: 40, lapSize: 16, panelWidth: 150, panelPad: 10, panelLapRow: 22 },

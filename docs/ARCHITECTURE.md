@@ -180,7 +180,7 @@ export function createSquealSound(config = CONFIG.audio, audioContextFactory, be
 export function tyreMeterColor(state, theme, sliding, nowS) // flashes danger/text while sliding, else tyreColor
 ```
 
-- **Brake cue.** For the next limited corner within `lookAheadM` (or the one the car is in), using `cornerLimit` per segment and `brakeFromSpeed` with share = tyre grip: `brake` when some segment is within `brakeScale` x the full-brake distance plus `reactionS * speed`; `late` when full braking now still ends over `limit * (1 + lateOver)`; `over` when in the corner more than `overMin` past the limit. `main.js` computes it once per rendered frame for the player in quali and in the race after lights out (not in the pit lane, not with an overlay), draws the chip (neutral info, amber pulsing BRAKE, red TOO FAST) and calls `squealSound.beep()` on entering `brake` from `none` or `info`. `settings.brakeHints` off hides both.
+- **Brake cue.** For the next limited corner within `lookAheadM` (or the one the car is in), using `cornerLimit` per segment and `brakeFromSpeed` with share = tyre grip: `brake` when some segment is within `brakeScale` x the full-brake distance plus `reactionS * speed`; `late` when full braking now still ends over `limit * (1 + lateOver)`; `over` when in the corner more than `overMin` past the limit. `main.js` computes it once per rendered frame for the player in quali and in the race after lights out (not in the pit lane, not with an overlay), draws the chip (neutral info, amber pulsing BRAKE, red TOO FAST) and calls `squealSound.beep()` on entering `brake` from `none` or `info`. `settings.brakeHints` off hides both. On Easy (`warnOnly`, T-323) `info` and `brake` are reported as `none`: no chip and no beep until the car is far too fast.
 - **Squeal.** `main.js` feeds `car.slide`, speed and surface once per frame. Level from `startOver` to `fullOver`; tone pitch rises with it; a low scrub on the kerb. Nodes are made once. Muted with the sound setting.
 - **Visuals.** While `car.sliding`, the player sprite shakes sideways (`CONFIG.slideFx.shakePx` at `shakeHz`); above `smokeOver`, grey puffs from a fixed pool rise from the rear wheels; the tyre meter flashes and reads SLIDING (`hud.sliding`).
 - **Debug.** `?slide=0.12` holds `car.slide` (cues only, not physics). `?z=..&speed=<km/h>` sets the start speed after lights out; `&hold=1` pins the car there.
@@ -661,6 +661,10 @@ Transitions: `title` --start--> `quali` --qualiDone--> `grid` --go--> `race` --r
 export function loadSettings(storage, config = CONFIG.settings) // Settings
 export function saveSettings(storage, settings, config = CONFIG.settings) // void; storage is anything with getItem and setItem; failures are swallowed
 export function aiConfigFor(settings, aiConfig = CONFIG.ai, config = CONFIG.settings) // CONFIG.ai copy with skills scaled by the difficulty and capped at maxSkill
+export function playerConfigFor(settings, base = CONFIG, config = CONFIG.settings) // { car, tyres, brakeCue, ghostSuffix } (T-323)
+// playerConfigFor: the player's own tuning from CONFIG.settings.difficulty.player[difficulty]; only Easy has overrides. AI cars
+// keep CONFIG.car, so on Easy the player and the AI do not share the corner limit. main.js reads it with each new player car.
+// ghostSuffix ('.easy') is added to the track id, so Easy best laps are stored apart.
 // Settings: { laps: number, difficulty: 'easy' | 'normal' | 'hard', sound: boolean, brakeHints: boolean } // brakeHints (T-322): the brake cue chip and beep, default on
 // title.js, settings.js (drawing)
 export function drawTitle(ctx, viewport, theme, menu, nowS)
@@ -756,7 +760,7 @@ finish: { flagS: 2.5, cutS: 4, parcS: 3, brakeInput: 0.3, cutCarFrom: -0.3, cutC
 settings: {
   storageKey: 'lights-out.settings.v1',
   laps: { min: 1, max: 5, default: 3 },
-  difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04 },
+  difficulty: { default: 'normal', scale: { easy: 0.94, normal: 1, hard: 1.02 }, maxSkill: 1.04, player: { easy: { car, tyres, brakeCue } } }, // player: T-323, values in config.js
   brakeHints: { default: true }, // T-322
 },
 screens: { fadeSeconds: 0.25, titleBlinkHz: 1, menuWidth: 360, menuRowHeight: 40 },

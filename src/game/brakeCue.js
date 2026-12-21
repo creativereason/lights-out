@@ -35,6 +35,7 @@ export function brakingDistance(speed, target, grip = 1, carCfg = CONFIG.car) {
  *   segment of the corner;
  * - 'late': even full braking from here ends more than lateOver past that segment's limit;
  * - 'over': in the corner and past its limit now (by more than overMin).
+ * With config.warnOnly (Easy, T-323) 'info' and 'brake' are reported as 'none'.
  * sectionId is the corner's section id, dir its direction (-1 left, 1 right), targetKmh its lowest limit, and
  * distance the meters to its first limited segment (0 inside it).
  */
@@ -78,5 +79,6 @@ export function brakeCue({ z, speed }, segments, grip = 1, config = CONFIG.brake
   }
   if (sectionId == null) return NONE;
   const state = over ? 'over' : late ? 'late' : brake ? 'brake' : 'info';
+  if (config.warnOnly && !over && !late) return NONE; // Easy (T-323)
   return { state, sectionId, dir, targetKmh: minLimit * 3.6, distance: first };
 }
