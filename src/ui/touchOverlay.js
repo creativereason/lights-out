@@ -55,18 +55,19 @@ function zoneRect(ctx, rect, radius, fill, alpha, edgeAlpha) {
   ctx.stroke();
 }
 
-// state is readTouch output. A held zone draws at activeAlpha, an idle one at alpha.
-export function drawTouchOverlay(ctx, layout, theme, state, config = CONFIG.input.touch) {
+// state is readTouch output. A held zone draws at activeAlpha, an idle one at alpha. `on` = { aero, boost }: these are
+// tap toggles (T-325), so they light up while switched on, not while touched.
+export function drawTouchOverlay(ctx, layout, theme, state, on = {}, config = CONFIG.input.touch) {
   const hud = theme.hud;
   const held = {
     steer: state.steer !== 0,
     throttle: state.throttle > 0,
     brake: state.brake > 0,
-    aero: !!state.buttons?.aero,
-    boost: !!state.buttons?.boost,
+    aero: !!on.aero,
+    boost: !!on.boost,
     pause: !!state.buttons?.pause,
   };
-  const fills = { steer: hud.text, throttle: hud.accent, brake: hud.danger, aero: hud.accent, boost: hud.boost, pause: hud.text };
+  const fills = { steer: hud.text, throttle: hud.accent, brake: hud.danger, aero: hud.accent, boost: hud.boost, pause: hud.panel };
   const labels = { throttle: 'GAS', brake: 'BRAKE', aero: 'AERO', boost: 'BOOST' };
   ctx.save();
   ctx.font = `700 ${config.labelSize}px ${hud.fontFamily}`;
@@ -74,6 +75,13 @@ export function drawTouchOverlay(ctx, layout, theme, state, config = CONFIG.inpu
   ctx.textBaseline = 'middle';
   for (const name of ['throttle', 'brake', 'aero', 'boost', 'pause']) {
     const r = layout[name];
+    if (name === 'pause' || name === 'aero' || name === 'boost') {
+      ctx.globalAlpha = config.panelAlpha;
+      ctx.fillStyle = hud.panel;
+      ctx.beginPath();
+      ctx.roundRect(r.x, r.y, r.w, r.h, config.radius);
+      ctx.fill();
+    }
     zoneRect(ctx, r, config.radius, fills[name], held[name] ? config.activeAlpha : config.alpha, config.edgeAlpha);
     ctx.globalAlpha = 1;
     ctx.fillStyle = hud.text;

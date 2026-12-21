@@ -29,8 +29,8 @@ const TOUCH_KEYS = {
   steer: 'Drag on the left side',
   throttle: 'Hold lower right pedal',
   brake: 'Hold the pedal beside it',
-  aero: 'Aero button',
-  boost: 'Hold Boost button',
+  aero: 'Tap Aero',
+  boost: 'Tap Boost, again to stop',
   pause: 'Pause button, top right',
   controls: 'Title menu',
 };

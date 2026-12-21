@@ -13,7 +13,7 @@ describe('touchLayout', () => {
   });
   it('scales to another viewport', () => {
     const l = touchLayout({ width: 480, height: 270 }, cfg);
-    expect(l.throttle).toEqual({ x: 415, y: 165, w: 60, h: 100 });
+    expect(l.throttle).toEqual({ x: 413, y: 120, w: 63, h: 145 });
   });
   it('has no overlapping rects', () => {
     const names = Object.keys(layout);
@@ -57,7 +57,7 @@ describe('readTouch', () => {
     expect(r.brake).toBe(1);
   });
   it('reads buttons held', () => {
-    const r = readTouch([ptr(1, 880, 270), ptr(2, 760, 300), ptr(3, 920, 30)], layout, cfg);
+    const r = readTouch([ptr(1, 250, 220), ptr(2, 90, 220), ptr(3, 920, 30)], layout, cfg);
     expect(r.buttons).toEqual({ aero: true, boost: true, pause: true });
   });
   it('ignores a touch that starts outside every zone', () => {

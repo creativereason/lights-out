@@ -2,6 +2,16 @@
 
 Newest entry first. Every agent adds an entry before ending a session: what changed, what is next, and anything the next agent must know.
 
+## 2026-12-21 · claude/opus · T-325 mobile controls and fullscreen
+
+**Done**
+- Boost and aero moved left as taps; the right thumb has only gas and brake. Pause button is 68 px and dark. Hiding the page pauses.
+- iPhone: Home Screen app (manifest, icons) plus a tip on the title. Android: fullscreen now asked on finger-up; the old request on finger-down was probably refused.
+
+**Next**
+- Brian: try it on the iPhone 17, in Safari and from the Home Screen. Home Screen apps may keep their own storage, so settings can start fresh there.
+- T-326 wider view, if the side bars bother him.
+
 ## 2026-12-21 · claude/opus · T-323 Easy is arcade
 
 **Done**

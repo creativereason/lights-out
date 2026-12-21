@@ -48,7 +48,7 @@ import { loadSettings, saveSettings, aiConfigFor, playerConfigFor, settingsMenu,
 import { drawTitle, titleRowRects, rowIndexAt } from './ui/title.js';
 import { drawTouchOverlay, drawBackButton, drawPauseButtons, pauseQuitRect, pauseSoundRect, touchHintAlpha, touchBackRect, pointInRect, qualiBannerRect } from './ui/touchOverlay.js';
 import { controlsRows, drawControlsScreen } from './ui/controls.js';
-import { COARSE_QUERY, PORTRAIT_QUERY, mediaMatches, pixelRatioFor } from './mobile.js';
+import { COARSE_QUERY, PORTRAIT_QUERY, mediaMatches, pixelRatioFor, needsHomeScreenTip, enterFullscreen } from './mobile.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -257,6 +257,7 @@ function resetSession() {
   stopCelebration();
   aero = createAero();
   battery = createBattery();
+  input.endBoost();
   prevRace = null;
   lowerThirds = createLowerThirds();
   finish = createFinish();
@@ -401,6 +402,7 @@ function driveCars(dt, live, go) {
   const rs = race?.state();
   const me = rs?.cars.find((c) => c.isPlayer);
   battery.update(dt, { brake: live.brake, throttle: car.isAi ? (go ? 1 : 0) : live.throttle, speed: car.speed, boost: live.boost, gapAhead: me?.gapAhead ?? null });
+  if (battery.state().empty) input.endBoost(); // a tapped boost stops with the charge and does not restart by itself (T-325)
   // AI pit strategy reads race distance and laps (T-601).
   const raceCtx = rs ? { laps: rs.laps, distance: (id) => rs.cars.find((c) => c.id === id)?.distance ?? null } : null;
   const aiCtx = { pace, cars: allCars, race: raceCtx };
@@ -576,7 +578,8 @@ function activateTitleRow() {
 const inDrivingZone = (t) => Object.values(touchZones).some((r) => pointInRect(r, t.x, t.y));
 
 function update(dt) {
-  input.update(dt);
+  input.update(dt, screens.isPlaying());
+  updateTip();
   // Drain taps every frame so old ones never pile up. Only a touch device acts on them.
   const allTaps = touch.taps();
   const taps = input.state.device === 'touch' ? allTaps : [];
@@ -670,6 +673,9 @@ function update(dt) {
 
 // Audio: any key or press unlocks it. iOS only allows the unlock inside a gesture handler (T-206).
 const unlockAudio = () => {
+  // iOS leaves the context 'interrupted' after a call or a lock; the modules only resume a 'suspended' one (T-325).
+  const audio = audioContext();
+  if (audio?.state === 'interrupted') audio.resume?.()?.catch?.(() => {});
   startSound.unlock();
   impactSound.unlock();
   engineSound.unlock();
@@ -680,24 +686,49 @@ const unlockAudio = () => {
 };
 window.addEventListener('keydown', unlockAudio);
 window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('pointerup', unlockAudio); // a finger going down is not a gesture to the browser; lifting it is
 
-// Fullscreen on the first touch. Safari on iPhone has no Fullscreen API; the apple-mobile-web-app meta covers that case.
-let fullscreenTried = false;
-window.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'touch' || fullscreenTried) return;
-  fullscreenTried = true;
+// Fullscreen on a finger-up in the menus or the pause overlay, so never mid-corner (T-325). No-op on iPhone.
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'touch' && !screens.isPlaying()) enterFullscreen();
+});
+
+// Leaving the app, the tab or locking the phone pauses. No frames run while hidden, so fade the sound here (T-325).
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || overlayName() !== null) return;
+  if (screens.send('pause')) updateEngineSound();
+});
+
+// iPhone tip: Safari cannot go fullscreen, the Home Screen app can. Title screen only, until dismissed (T-325).
+const tip = document.getElementById('tip');
+let tipWanted = Boolean(tip) && needsHomeScreenTip() && !tipDismissed();
+function tipDismissed() {
   try {
-    document.documentElement.requestFullscreen?.()?.catch?.(() => {});
+    return storage?.getItem(CONFIG.screens.tipStorageKey) === '1';
   } catch {
-    // Not allowed here. The game runs in the page as before.
+    return false;
+  }
+}
+tip?.querySelector('button').addEventListener('click', () => {
+  tipWanted = false;
+  tip.hidden = true;
+  try {
+    storage?.setItem(CONFIG.screens.tipStorageKey, '1');
+  } catch {
+    // Storage blocked: the tip returns next visit.
   }
 });
+function updateTip() {
+  const hidden = !(tipWanted && screenName() === 'title' && overlayName() === null);
+  if (tip && tip.hidden !== hidden) tip.hidden = hidden;
+}
 
 // Held upright on a phone: the CSS rotate overlay covers the game, so pause it (T-206).
 let portraitNow = false;
 function onPortrait(on) {
   portraitNow = on;
   if (on && overlayName() !== 'pause') screens.send('pause'); // send() ignores this outside quali and race
+  if (!on) enterFullscreen(); // some browsers allow it on a rotation; refused elsewhere, then the next tap does it
 }
 if (typeof window.matchMedia === 'function') {
   const portraitMq = window.matchMedia(PORTRAIT_QUERY);
@@ -1137,7 +1168,7 @@ function renderFrame() {
   }
   if (screenName() !== 'grid' && screenName() !== 'results') drawBroadcastHud();
   if (input.state.device === 'touch' && (screenName() === 'quali' || screenName() === 'race')) {
-    drawTouchOverlay(ctx, touchZones, BROADCAST, readTouch(touch.pointers(), touchZones));
+    drawTouchOverlay(ctx, touchZones, BROADCAST, readTouch(touch.pointers(), touchZones), { aero: input.state.aero, boost: input.state.boost });
   }
   if (screenName() === 'finish' && fs.phase === 'flag') drawChequeredFlag(ctx, viewport, BROADCAST, fs.progress);
   if (screenName() === 'grid') {

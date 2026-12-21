@@ -43,14 +43,15 @@ export const CONFIG = {
     touch: { // T-204; rects in 960x540 canvas px
       steerRadius: 70, steerDeadzone: 0.08, tapMaxS: 0.3, tapMaxPx: 16,
       zones: {
-        steer: { x: 0, y: 140, w: 400, h: 400 },
-        brake: { x: 700, y: 380, w: 110, h: 150 }, throttle: { x: 830, y: 330, w: 120, h: 200 },
-        aero: { x: 840, y: 240, w: 100, h: 70 }, boost: { x: 720, y: 280, w: 90, h: 70 },
-        pause: { x: 900, y: 12, w: 48, h: 48 },
+        // T-325: boost and aero are taps for the steering thumb, just above its zone. The right thumb has only pedals.
+        steer: { x: 0, y: 270, w: 400, h: 270 },
+        boost: { x: 16, y: 180, w: 150, h: 78 }, aero: { x: 182, y: 180, w: 150, h: 78 },
+        brake: { x: 696, y: 330, w: 118, h: 200 }, throttle: { x: 826, y: 240, w: 126, h: 290 },
+        pause: { x: 884, y: 8, w: 68, h: 68 }, // about 48 pt on an iPhone in landscape
       },
-      alpha: 0.28, activeAlpha: 0.55,
+      alpha: 0.28, activeAlpha: 0.55, panelAlpha: 0.75, // panelAlpha: dark backing under pause, boost and aero
       // T-205 overlay drawing, canvas px
-      radius: 14, labelSize: 14, arrowSize: 22, edgeAlpha: 0.7, pauseBarW: 5, pauseBarH: 18, pauseBarGap: 6,
+      radius: 14, labelSize: 14, arrowSize: 22, edgeAlpha: 0.7, pauseBarW: 8, pauseBarH: 26, pauseBarGap: 9,
     },
   },
 
@@ -301,10 +302,10 @@ export const CONFIG = {
   },
   // T-208: HUD positions on a touch device, clear of the T-204 touch zones (960x540 canvas px). Keyboard and pad keep the blocks above.
   hudTouch: {
-    meters: { right: 72, top: 100 }, // meter column right edge sits `right` px in from the canvas edge; top of the aero meter
-    readout: { right: 72 }, // speed panel right edge inset, left of the pause button
-    tower: { y: 10, rows: 5 }, // five rows end above the steer zone (y 140)
-    lowerThirds: { x: 410, width: 280, bottom: 70 }, // between the steer zone (x 400) and the brake pedal (x 700), above y 470
+    meters: { right: 88, top: 100 }, // meter column right edge sits `right` px in from the canvas edge; top of the aero meter
+    readout: { right: 88 }, // speed panel right edge inset, left of the pause button
+    tower: { y: 10, rows: 5 }, // five rows end above the boost and aero buttons (y 180)
+    lowerThirds: { x: 410, width: 280, bottom: 70 }, // between the steer zone (x 400) and the brake pedal (x 696), above y 470
     qualiSkipText: 'Tap here to skip (no time)',
   },
   lights: { y: 48, radius: 16, gap: 14, panelPad: 12 },
@@ -345,7 +346,7 @@ export const CONFIG = {
     resultsTitle: 'Results', resultsHint: 'Enter to race again · Backspace for title',
     gridHintTouch: 'Tap to start the race', resultsHintTouch: 'Tap to race again · Back for title',
     touchHintHoldS: 5, touchHintFadeS: 1.5, // T-318: on touch the hint line shows this long into quali/race, then fades out
-    hintTouch: 'Drag left to steer · pedals throttle/brake · Aero · Boost · II pause', hintTouchSkip: 'Tap to skip',
+    hintTouch: 'Drag left to steer · right pedals · tap Boost or Aero', hintTouchSkip: 'Tap to skip',
     debugQualiOffsetS: 0.4, // ?stage=grid gives the player this much over the reference lap
     debugMaxRaceS: 600, // ?stage=finish and later fast-forward at most this long
     debugAfterPhaseS: 1, // ?stage=cut|parc lands this far into that phase
@@ -362,6 +363,7 @@ export const CONFIG = {
     pauseSound: { x: 486, y: 492, w: 200, h: 38 }, // T-324 sound toggle beside it
     pauseKeys: { quit: { keyboard: 'Q', pad: 'Back' }, sound: { keyboard: 'M', pad: 'D-pad ◀ ▶' } }, // key shown on each button
     pauseQuitText: 'Quit to title', pauseSoundText: 'Sound',
+    tipStorageKey: 'lights-out.homeTip.v1', // T-325: set once the iPhone Home Screen tip is dismissed
     tapPromptTouch: 'Tap to start', tapPromptPad: 'Press A', tapPromptKeyboard: 'Press Enter',
     settingsHintTouch: 'Tap a row · tap left or right side to change',
     settingsHintPad: 'D-pad to change · B to go back', settingsHintKeyboard: 'Up/Down select · Left/Right change · Backspace back',

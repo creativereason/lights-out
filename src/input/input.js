@@ -78,6 +78,7 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
   let touchMode = false;
   let touchSeen = false;
   let prevTouchButtons = null;
+  let boostLatch = false; // T-325: a touch tap switches boost on until a tap, the brake or endBoost()
 
   function isHeld(keys) {
     return keys.some((code) => held.has(code));
@@ -122,7 +123,8 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
     return right ? 1 : -1;
   }
 
-  function update(dt) {
+  // live false (menus, pause): touch presses are read but do not switch aero or boost.
+  function update(dt, live = true) {
     const rawPad = pickPad(getPads());
     if (rawPad !== padRef && !(rawPad && padRef && rawPad.index === padRef.index && rawPad.id === padRef.id)) {
       padRest = createPadRest();
@@ -148,7 +150,6 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
       state.steer = read.steer; // the thumb is analog: no ramp
       state.throttle = read.throttle;
       state.brake = read.brake;
-      state.boost = isHeld(BOOST_KEYS) || read.buttons.boost;
 
       justPressed = new Set();
       for (const [action, keys] of Object.entries(PRESS_ACTIONS)) {
@@ -156,17 +157,21 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
       }
       pendingDown = new Set();
       const prev = prevTouchButtons ?? {};
-      for (const name of ['aero', 'pause']) {
+      for (const name of ['aero', 'boost', 'pause']) {
         if (read.buttons[name] && !prev[name]) {
           justPressed.add(name);
-          if (name === 'aero') state.aero = !state.aero;
+          if (name === 'aero' && live) state.aero = !state.aero;
+          if (name === 'boost' && live) boostLatch = !boostLatch;
         }
       }
+      if (read.brake > 0) boostLatch = false;
+      state.boost = isHeld(BOOST_KEYS) || boostLatch;
       prevTouchButtons = read.buttons;
       prevButtons = pad ? pad.buttons : null;
       return;
     }
     prevTouchButtons = null;
+    boostLatch = false;
 
     if (pad) {
       state.device = 'pad';
@@ -218,6 +223,11 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
     }
   }
 
+  /** Switch a tapped boost off (battery empty, new session). Keys and pad buttons are held, so they are unaffected. */
+  function endBoost() {
+    boostLatch = false;
+  }
+
   function pressed(action) {
     return justPressed.has(action);
   }
@@ -232,5 +242,5 @@ export function createInput(target = window, config = CONFIG.input, getPads = ()
     target.removeEventListener('blur', onBlur);
   }
 
-  return { update, state, pressed, dispose };
+  return { update, state, pressed, endBoost, dispose };
 }
